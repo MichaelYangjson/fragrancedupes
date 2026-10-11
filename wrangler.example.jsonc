@@ -6,6 +6,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shipany-tanstack",
+  // Pin it: left unset, nitro fills in the build machine's local date, and
+  // when local time is a day ahead of UTC the deploy fails with
+  // "Can't set compatibility date in the future".
+  "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": true,
