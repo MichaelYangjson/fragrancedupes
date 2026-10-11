@@ -108,7 +108,9 @@ export async function remove(params: { userId: string; id: string }) {
 3. **Export pure functions** — no React, no route handlers, no middleware
 4. **Use `getUuid()`** for IDs, `getSnowId()`/`getUniSeq()` for order-like sequential IDs
 5. **Soft delete** via `deletedAt` field — don't hard-delete user data
-6. **Transactions** for multi-table operations: `await db().transaction(async (tx) => { ... })`
+6. **Atomic writes** for multi-statement or multi-table operations: `atomic((q) => [guard(...), q.update(...), q.insert(...)])` from `@/core/db/atomic`. Never use `db().transaction()`, because on D1 it runs statements one by one with no rollback. Read first, build all writes up front, and express conditions as `guard`s (see AGENTS.md → "Atomic writes").
+7. **Money, credits, permissions, secrets**: follow AGENTS.md → "Security & Integrity Rules for New Features"
+8. **D1 limit**: at most 100 bound parameters per statement. Chunk big `inArray` lists and bulk inserts.
 
 ## Step 4: Create API Server Route
 
