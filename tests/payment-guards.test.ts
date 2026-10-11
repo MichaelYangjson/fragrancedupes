@@ -47,21 +47,19 @@ after(async () => {
 });
 
 async function createdOrder(orderNo: string, provider: string, amount: number) {
-  await db()
-    .insert(schema.order)
-    .values({
-      id: orderNo,
-      orderNo,
-      userId: 'u1',
-      status: 'created',
-      amount,
-      currency: 'cny',
-      paymentProvider: provider,
-      paymentSessionId: orderNo,
-      checkoutInfo: '{}',
-      paymentType: 'one-time',
-      creditsAmount: 100,
-    });
+  await db().insert(schema.order).values({
+    id: orderNo,
+    orderNo,
+    userId: 'u1',
+    status: 'created',
+    amount,
+    currency: 'cny',
+    paymentProvider: provider,
+    paymentSessionId: orderNo,
+    checkoutInfo: '{}',
+    paymentType: 'one-time',
+    creditsAmount: 100,
+  });
   const [row] = await db()
     .select()
     .from(schema.order)
@@ -278,6 +276,13 @@ test('the Plausible script must come from plausible.io or a deployment-listed ho
     isValidEmbedSetting('plausible_src', 'http://plausible.io/js/script.js'),
     false
   );
+  assert.equal(isValidEmbedSetting('plausible_src', '/js/script.js'), true);
+  for (const src of [
+    '//evil.example/x.js',
+    '/\\evil.example/x.js',
+    '/\\/evil.example/x.js',
+  ])
+    assert.equal(isValidEmbedSetting('plausible_src', src), false, src);
   process.env.VITE_PLAUSIBLE_SCRIPT_HOSTS = 'stats.example.com';
   assert.equal(
     isValidEmbedSetting(

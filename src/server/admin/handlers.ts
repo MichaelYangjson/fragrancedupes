@@ -20,6 +20,7 @@ import * as tickets_id from './handlers/tickets-id';
 import * as users_credits from './handlers/users-credits';
 import * as users_id from './handlers/users-id';
 import * as users_index from './handlers/users-index';
+import * as users_password from './handlers/users-password';
 import * as users_sources from './handlers/users-sources';
 import type { AdminHandlerContext } from './types';
 
@@ -30,6 +31,7 @@ export const handlers: Record<
   users_list: users_index.GET,
   users_get: users_id.GET,
   users_sources: users_sources.GET,
+  users_set_password: users_password.POST,
   credits_adjust: users_credits.POST,
   orders_list: orders.GET,
   orders_update: orders.PATCH,

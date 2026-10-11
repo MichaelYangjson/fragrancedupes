@@ -92,6 +92,14 @@ export const adminOperations: AdminOperation[] = [
     remove
   ),
   op(
+    'users_set_password',
+    "Set a user's sign-in password (adds an email/password login if the user only used OAuth) and sign them out everywhere. Admin console only: rejected for API keys. Cannot target a user whose roles exceed the caller's permissions.",
+    'passwords.reset',
+    'POST',
+    'users/password',
+    z.object({ userId: id, password: z.string().min(8).max(128) }).strict()
+  ),
+  op(
     'credits_adjust',
     'Grant or deduct a positive number of credits for a user. Requires a stable idempotency key.',
     'credits.write',

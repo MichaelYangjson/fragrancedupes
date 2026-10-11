@@ -13,7 +13,7 @@ export function Plausible({
   domain?: string;
   src?: string;
 }) {
-  // Only https on plausible.io or a host listed in VITE_PLAUSIBLE_SCRIPT_HOSTS.
+  // A same-site path, or https on plausible.io or a VITE_PLAUSIBLE_SCRIPT_HOSTS host.
   const scriptSrc = safeEmbedSetting('plausible_src', src);
   if (!scriptSrc) return null;
   return (

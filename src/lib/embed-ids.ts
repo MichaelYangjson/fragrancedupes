@@ -19,6 +19,8 @@ const EMBED_ID_PATTERNS: Record<string, RegExp> = {
  * Plausible is opted into by deployment config, never by a settings value:
  * VITE_PLAUSIBLE_SCRIPT_HOSTS=stats.example.com,plausible.example.org
  * (read straight from the build/env, deliberately not from the config table).
+ * It is baked into the client bundle, so set it at build time. Same-site paths
+ * (a /js/script.js proxy) are always allowed.
  */
 function plausibleHosts(): string[] {
   const metaEnv: Record<string, string | undefined> =
@@ -39,6 +41,16 @@ function plausibleHosts(): string[] {
 }
 
 function isAllowedPlausibleSrc(value: string) {
+  // A same-site path (e.g. a /js/script.js proxy) serves the site's own code.
+  // Resolving it against a sentinel origin rejects //host and /\host tricks.
+  if (value.startsWith('/')) {
+    const base = 'https://same-site.invalid';
+    try {
+      return new URL(value, base).origin === base;
+    } catch {
+      return false;
+    }
+  }
   try {
     const url = new URL(value);
     return (

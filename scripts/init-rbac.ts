@@ -124,6 +124,16 @@ const defaultPermissions = [
     description: 'Delete categories',
   },
 
+  // Passwords: dedicated code outside admin.users.* so that wildcard never
+  // grants account takeover. Only super_admin (*) holds it by default.
+  {
+    code: 'admin.passwords.reset',
+    resource: 'passwords',
+    action: 'reset',
+    title: 'Reset Passwords',
+    description: "Set another user's sign-in password",
+  },
+
   // Payments management
   {
     code: 'admin.payments.read',

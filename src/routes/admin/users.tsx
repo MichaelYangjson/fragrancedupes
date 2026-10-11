@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Coins, Eye, MoreHorizontal, Shield } from 'lucide-react';
+import { Coins, Eye, KeyRound, MoreHorizontal, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 
 import {
@@ -101,6 +101,8 @@ function UsersPage() {
   const [managingUser, setManagingUser] = useState<User | null>(null);
 
   // Credits dialog
+  const [passwordUser, setPasswordUser] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState('');
   const [creditsUser, setCreditsUser] = useState<User | null>(null);
   const [creditsAction, setCreditsAction] = useState<'grant' | 'deduct'>(
     'grant'
@@ -221,6 +223,30 @@ function UsersPage() {
       credits: amount,
       description: creditsDesc || undefined,
     });
+  }
+
+  const passwordMutation = useMutation({
+    mutationFn: (vars: { userId: string; password: string }) =>
+      apiPost('/api/admin/users/password', vars),
+    onSuccess: () => {
+      toast.success(m['admin.users.password_updated']());
+      setPasswordUser(null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  function openPasswordDialog(u: User) {
+    setPasswordUser(u);
+    setNewPassword('');
+  }
+
+  function submitPassword() {
+    if (!passwordUser) return;
+    if (newPassword.length < 8) {
+      toast.error(m['admin.users.password_too_short']());
+      return;
+    }
+    passwordMutation.mutate({ userId: passwordUser.id, password: newPassword });
   }
 
   const assignRoleMutation = useMutation({
@@ -356,7 +382,10 @@ function UsersPage() {
               </Button>
             }
           />
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            className="w-auto min-w-40 whitespace-nowrap"
+          >
             <DropdownMenuItem
               render={<Link to="/admin/users/$id" params={{ id: u.id }} />}
             >
@@ -370,6 +399,10 @@ function UsersPage() {
             <DropdownMenuItem onClick={() => openRoleDialog(u)}>
               <Shield className="size-4" />
               {m['admin.users.manage_roles_title']()}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => openPasswordDialog(u)}>
+              <KeyRound className="size-4" />
+              {m['admin.users.set_password_title']()}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -475,6 +508,59 @@ function UsersPage() {
               {m['admin.roles.cancel']()}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Set Password Dialog */}
+      <Dialog
+        open={!!passwordUser}
+        onOpenChange={(v) => !v && setPasswordUser(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{m['admin.users.set_password_title']()}</DialogTitle>
+            <DialogDescription>
+              {passwordUser
+                ? m['admin.users.set_password_description']({
+                    name: passwordUser.name || passwordUser.email,
+                  })
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitPassword();
+            }}
+          >
+            <div className="space-y-1.5 py-2">
+              <label className="text-sm font-medium">
+                {m['admin.users.new_password_label']()}
+              </label>
+              <Input
+                type="text"
+                autoComplete="off"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder={m['admin.users.new_password_placeholder']()}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPasswordUser(null)}
+              >
+                {m['admin.roles.cancel']()}
+              </Button>
+              <Button type="submit" disabled={passwordMutation.isPending}>
+                {passwordMutation.isPending
+                  ? m['admin.users.credits_submitting']()
+                  : m['admin.users.password_submit']()}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

@@ -61,10 +61,16 @@ exports, permission codes, and behavior that changes for end users.
       `seroval`/`seroval-plugins` are pinned to `1.6.8` through pnpm overrides.
 - [ ] **Permissions**: run step 5. New codes include `admin.payments.refund`
       and the analytics and agent operations.
-- [ ] **Self-hosted Plausible**: if `plausible_src` points anywhere other
-      than `plausible.io`, add that host to `VITE_PLAUSIBLE_SCRIPT_HOSTS` (in
-      `.env.production`, or as a build-time var on Workers). Otherwise the script
-      stops loading. Settings can no longer choose an arbitrary script host.
+- [ ] **Self-hosted Plausible**: if `plausible_src` is a full URL on a host
+      other than `plausible.io` (e.g. `https://stats.example.com/js/script.js`),
+      add that host to `VITE_PLAUSIBLE_SCRIPT_HOSTS` (comma-separated, exact
+      hostnames) and **rebuild**. It is a `VITE_` var, so it is baked into the
+      client bundle: put it in `.env.production` or the build environment.
+      Setting it only at runtime (or only in wrangler `vars`) does not work.
+      Without it the script silently stops loading; the stored setting is kept
+      and works again once the host is listed. Also switch any `http://` URL to
+      `https://`. Same-site proxy paths such as `/js/script.js` keep working
+      with no change.
 - [ ] **Initial role**: if `initial_role_name` in admin settings points at a
       role that grants admin access, point it at a non-admin role. Otherwise new
       signups get no role (see "Behavior changes").
@@ -129,8 +135,8 @@ grant_<orderNo>`, so the unique index allows one grant per order. Older
 - **Embed IDs are validated**: `google_analytics_id`, `adsense_code`,
   `crisp_website_id`, `tawk_property_id`, `tawk_widget_id` must match their
   provider's format (see `src/lib/embed-ids.ts`), and `plausible_src` must be
-  an https URL on `plausible.io` or on a host listed in the deployment env
-  `VITE_PLAUSIBLE_SCRIPT_HOSTS`. Bad values are refused on save. Values already stored in the
+  a same-site path or an https URL on `plausible.io` or on a host listed in
+  the deployment env `VITE_PLAUSIBLE_SCRIPT_HOSTS`. Bad values are refused on save. Values already stored in the
   database that don't match are no longer rendered, so check these settings
   after upgrading.
 - **Checkout return page**: after a successful payment the user now lands on
@@ -156,3 +162,11 @@ grant_<orderNo>`, so the unique index allows one grant per order. Older
   `utm_source` filter (`users_sources` operation, `GET /api/admin/users/sources`,
   `users.read`). The subscriptions and credits list APIs now also return
   `userName` / `userImage`.
+- Admin users list: "Set password" in the row menu
+  (`users_set_password`, `POST /api/admin/users/password`). It needs the
+  dedicated `admin.passwords.reset` code, which sits outside `admin.users.*`
+  so the `admin` role does not pick it up; only `super_admin` has it unless you
+  grant it (run step 5 to register the row). It signs the user out everywhere,
+  adds an email/password login for OAuth-only users, refuses agent API keys,
+  and refuses users whose roles exceed the caller's permissions. The row menu
+  is also wider so labels no longer wrap.

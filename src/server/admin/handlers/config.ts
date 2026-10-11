@@ -41,6 +41,11 @@ export async function POST({ request, actor }: AdminHandlerContext) {
     // These values end up inside inline <script> tags / script URLs.
     for (const [name, value] of Object.entries(body)) {
       if (typeof value === 'string' && !isValidEmbedSetting(name, value)) {
+        if (name === 'plausible_src') {
+          return respErr(
+            'plausible_src must be a same-site path (e.g. /js/script.js) or an https URL on plausible.io. For a self-hosted Plausible, add its host to VITE_PLAUSIBLE_SCRIPT_HOSTS in the deployment env and rebuild.'
+          );
+        }
         return respErr(`Invalid format for ${name}`);
       }
     }
