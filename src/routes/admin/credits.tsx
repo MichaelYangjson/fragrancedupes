@@ -9,11 +9,14 @@ import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { DataTable, type Column } from '@/components/data-table';
 import { Card, CardContent } from '@/components/ui/card';
+import { UserCell } from '@/components/user-cell';
 
 interface Credit {
   id: string;
   userId: string;
   userEmail: string | null;
+  userName: string | null;
+  userImage: string | null;
   transactionNo: string;
   transactionType: string;
   transactionScene: string | null;
@@ -69,7 +72,14 @@ function CreditsPage() {
     },
     {
       header: m['admin.credits.user'](),
-      cell: (c) => <span className="text-sm">{c.userEmail || c.userId}</span>,
+      cell: (c) => (
+        <UserCell
+          userId={c.userId}
+          name={c.userName}
+          email={c.userEmail}
+          image={c.userImage}
+        />
+      ),
     },
     {
       header: m['admin.credits.amount'](),
@@ -161,8 +171,9 @@ function CreditsPage() {
             emptyText={m['admin.credits.no_credits']()}
             search={search}
             onSearchChange={setSearch}
+            searchPlaceholder={m['admin.credits.search_placeholder']()}
             onRefresh={() => query.refetch()}
-            loading={query.isFetching}
+            loading={query.isFetching || query.isPending}
           />
         </CardContent>
       </Card>

@@ -358,7 +358,7 @@ function BillingPage() {
               currentQuery.refetch();
               await listQuery.refetch();
             }}
-            loading={listQuery.isFetching}
+            loading={listQuery.isFetching || listQuery.isPending}
           />
         </CardContent>
       </Card>

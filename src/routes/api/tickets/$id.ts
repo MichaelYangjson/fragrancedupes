@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 import { getAuth } from '@/core/auth';
+import { notifyTicketEvent } from '@/modules/notify/service';
 import {
   addMessage,
   getTicketById,
@@ -64,6 +65,13 @@ async function POST({
       role: 'user',
       content,
       attachments,
+    });
+    await notifyTicketEvent({
+      event: 'replied',
+      ticket,
+      content,
+      attachments: attachments.length,
+      sentAt: new Date(),
     });
     return respData(message);
   } catch (error: any) {

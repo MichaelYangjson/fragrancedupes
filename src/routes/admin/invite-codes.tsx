@@ -270,8 +270,9 @@ function InviteCodesPage() {
             emptyText={m['admin.invite_codes.empty']()}
             search={search}
             onSearchChange={setSearch}
+            searchPlaceholder={m['admin.invite_codes.search_placeholder']()}
             onRefresh={() => listQuery.refetch()}
-            loading={listQuery.isFetching}
+            loading={listQuery.isFetching || listQuery.isPending}
           />
         </CardContent>
       </Card>

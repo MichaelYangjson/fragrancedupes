@@ -5,21 +5,23 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
-import { Coins, MoreHorizontal, Shield } from 'lucide-react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { Coins, Eye, MoreHorizontal, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 
 import {
   apiDelete,
   apiGet,
+  apiGetAll,
   apiPost,
   pageQuery,
   type PageResult,
 } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { DataTable, type Column } from '@/components/data-table';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -38,6 +40,25 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { UserCell } from '@/components/user-cell';
+
+import { CopyButton } from './-copy-button';
+
+interface SourceOption {
+  value: string;
+  count: number;
+}
+
+// Select values can't be '' — sentinels for "no filter" and "untagged".
+const ANY = '__any__';
+const NONE = '__none__';
 
 interface User {
   id: string;
@@ -48,6 +69,7 @@ interface User {
   credits: number;
   utmSource: string;
   ip: string;
+  roles: { name: string; title: string }[];
 }
 
 interface RoleInfo {
@@ -66,9 +88,14 @@ const PAGE_SIZE = 20;
 
 function UsersPage() {
   const queryClient = useQueryClient();
+  // `?search=` / `?utm_source=` prefill the filters (deep links from other admin pages).
+  const { search: initialSearch = '', utm_source: initialSource } =
+    Route.useSearch();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
+  // undefined = any source; '' = untagged (direct) sign-ups.
+  const [source, setSource] = useState<string | undefined>(initialSource);
 
   // Role management dialog
   const [managingUser, setManagingUser] = useState<User | null>(null);
@@ -88,26 +115,55 @@ function UsersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, source]);
 
   const listQuery = useQuery({
-    queryKey: ['admin-users', page, debouncedSearch],
-    queryFn: () =>
-      apiGet<PageResult<User>>(
-        pageQuery('/api/admin/users', {
-          page,
-          pageSize: PAGE_SIZE,
-          search: debouncedSearch,
-        })
-      ),
+    queryKey: ['admin-users', page, debouncedSearch, source],
+    queryFn: () => {
+      const base = pageQuery('/api/admin/users', {
+        page,
+        pageSize: PAGE_SIZE,
+        search: debouncedSearch,
+      });
+      return apiGet<PageResult<User>>(
+        source === undefined
+          ? base
+          : `${base}&utm_source=${encodeURIComponent(source)}`
+      );
+    },
     placeholderData: keepPreviousData,
   });
+
+  const sourcesQuery = useQuery({
+    queryKey: ['admin-users-sources'],
+    queryFn: () => apiGet<SourceOption[]>('/api/admin/users/sources'),
+    staleTime: 5 * 60_000,
+  });
+
+  const sourceTitle = m['admin.users.source_col']();
+  const untagged = m['admin.users.source_none']();
+  const sourceOptions = sourcesQuery.data ?? [];
+  const sourceItems = [
+    { value: ANY, label: `${sourceTitle}: ${m['admin.analytics.any']()}` },
+    // Keep the active value selectable even if it isn't a top value.
+    ...(source !== undefined && !sourceOptions.some((o) => o.value === source)
+      ? [
+          {
+            value: source || NONE,
+            label: `${sourceTitle}: ${source || untagged}`,
+          },
+        ]
+      : []),
+    ...sourceOptions.map((o) => ({
+      value: o.value || NONE,
+      label: `${sourceTitle}: ${o.value || untagged} (${o.count})`,
+    })),
+  ];
 
   // Role dialog queries — only active while a user is being managed.
   const allRolesQuery = useQuery({
     queryKey: ['admin-roles-all'],
-    queryFn: () =>
-      apiGet<PageResult<RoleInfo>>('/api/admin/roles?page=1&pageSize=999'),
+    queryFn: () => apiGetAll<RoleInfo>('/api/admin/roles'),
     enabled: !!managingUser,
   });
 
@@ -118,7 +174,7 @@ function UsersPage() {
     enabled: !!managingUser,
   });
 
-  const allRoles = allRolesQuery.data?.items ?? [];
+  const allRoles = allRolesQuery.data ?? [];
   const userRoleIds = new Set((userRolesQuery.data ?? []).map((r) => r.roleId));
 
   function openRoleDialog(u: User) {
@@ -147,6 +203,7 @@ function UsersPage() {
       );
       setCreditsUser(null);
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-user', vars.userId] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -177,6 +234,7 @@ function UsersPage() {
       queryClient.invalidateQueries({
         queryKey: ['user-roles', managingUser?.id],
       });
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -191,6 +249,7 @@ function UsersPage() {
       queryClient.invalidateQueries({
         queryKey: ['user-roles', managingUser?.id],
       });
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -208,22 +267,43 @@ function UsersPage() {
 
   const columns: Column<User>[] = [
     {
-      header: m['admin.users.user_col'](),
+      header: m['admin.users.id_col'](),
       cell: (u) => (
-        <div className="flex items-center gap-3">
-          <Avatar className="size-8">
-            <AvatarImage src={u.image || undefined} />
-            <AvatarFallback className="text-xs">
-              {(u.name || u.email).charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <span className="font-medium">{u.name || '—'}</span>
+        <div className="flex items-center gap-1">
+          <span className="font-mono text-xs" title={u.id}>
+            {u.id.slice(0, 8)}…
+          </span>
+          <CopyButton value={u.id} />
         </div>
       ),
     },
     {
-      header: m['admin.users.email_col'](),
-      cell: (u) => u.email,
+      header: m['admin.users.user_col'](),
+      // List → detail stays in the same tab here.
+      cell: (u) => (
+        <UserCell
+          userId={u.id}
+          name={u.name}
+          email={u.email}
+          image={u.image}
+          newTab={false}
+        />
+      ),
+    },
+    {
+      header: m['admin.users.roles_col'](),
+      cell: (u) =>
+        u.roles.length ? (
+          <div className="flex flex-wrap gap-1">
+            {u.roles.map((r) => (
+              <Badge key={r.name} variant="secondary" title={r.name}>
+                {r.title}
+              </Badge>
+            ))}
+          </div>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
     {
       header: m['admin.users.source_col'](),
@@ -277,6 +357,12 @@ function UsersPage() {
             }
           />
           <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              render={<Link to="/admin/users/$id" params={{ id: u.id }} />}
+            >
+              <Eye className="size-4" />
+              {m['admin.user_detail.view']()}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => openCreditsDialog(u)}>
               <Coins className="size-4" />
               {m['admin.users.manage_credits_title']()}
@@ -313,8 +399,36 @@ function UsersPage() {
             emptyText={m['admin.users.no_users']()}
             search={search}
             onSearchChange={setSearch}
+            searchPlaceholder={m['admin.users.search_placeholder']()}
+            toolbar={
+              <Select
+                items={sourceItems}
+                value={source === undefined ? ANY : source || NONE}
+                onValueChange={(v) =>
+                  setSource(
+                    !v || v === ANY ? undefined : v === NONE ? '' : String(v)
+                  )
+                }
+              >
+                <SelectTrigger
+                  className={cn(
+                    'h-9 max-w-60',
+                    source !== undefined && 'border-primary'
+                  )}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sourceItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            }
             onRefresh={() => listQuery.refetch()}
-            loading={listQuery.isFetching}
+            loading={listQuery.isFetching || listQuery.isPending}
           />
         </CardContent>
       </Card>
@@ -462,5 +576,18 @@ function UsersPage() {
 }
 
 export const Route = createFileRoute('/admin/users')({
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { search?: string; utm_source?: string } => {
+    const result: { search?: string; utm_source?: string } = {};
+    if (typeof search.search === 'string' && search.search) {
+      result.search = search.search;
+    }
+    // '' is meaningful here (untagged users), so keep empty strings.
+    if (typeof search.utm_source === 'string') {
+      result.utm_source = search.utm_source;
+    }
+    return result;
+  },
   component: UsersPage,
 });

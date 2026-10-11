@@ -298,7 +298,7 @@ function CategoriesPage() {
             search={search}
             onSearchChange={setSearch}
             onRefresh={() => listQuery.refetch()}
-            loading={listQuery.isFetching}
+            loading={listQuery.isFetching || listQuery.isPending}
           />
         </CardContent>
       </Card>

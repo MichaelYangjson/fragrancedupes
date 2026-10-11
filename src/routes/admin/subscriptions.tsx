@@ -10,12 +10,16 @@ import { m } from '@/paraglide/messages.js';
 import { DataTable, type Column } from '@/components/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { UserCell } from '@/components/user-cell';
 
 interface Subscription {
   id: string;
   subscriptionNo: string;
   userId: string;
   userEmail: string | null;
+  userName: string | null;
+  userImage: string | null;
+  userAccountEmail: string | null;
   status: string;
   amount: number | null;
   currency: string | null;
@@ -96,7 +100,14 @@ function SubscriptionsPage() {
     },
     {
       header: m['admin.subscriptions.user'](),
-      cell: (s) => <span className="text-sm">{s.userEmail || s.userId}</span>,
+      cell: (s) => (
+        <UserCell
+          userId={s.userId}
+          name={s.userName}
+          email={s.userAccountEmail || s.userEmail}
+          image={s.userImage}
+        />
+      ),
     },
     {
       header: m['admin.subscriptions.amount'](),
@@ -177,8 +188,9 @@ function SubscriptionsPage() {
             emptyText={m['admin.subscriptions.no_subscriptions']()}
             search={search}
             onSearchChange={setSearch}
+            searchPlaceholder={m['admin.subscriptions.search_placeholder']()}
             onRefresh={() => query.refetch()}
-            loading={query.isFetching}
+            loading={query.isFetching || query.isPending}
           />
         </CardContent>
       </Card>

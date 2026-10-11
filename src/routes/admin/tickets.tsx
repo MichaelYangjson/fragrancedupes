@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { UserCell } from '@/components/user-cell';
 
 type TicketStatus = 'open' | 'replied' | 'closed';
 type Tab = 'all' | TicketStatus;
@@ -41,6 +42,7 @@ interface TicketRow {
   status: TicketStatus;
   createdAt: string;
   updatedAt: string;
+  userId: string;
   userName: string | null;
   userEmail: string | null;
   userAvatar: string | null;
@@ -113,6 +115,13 @@ function AdminTicketsPage() {
   const [replyUploading, setReplyUploading] = useState(false);
   const [replyUploaderKey, setReplyUploaderKey] = useState(0);
   const [replying, setReplying] = useState(false);
+
+  // `?id=` opens that ticket's detail dialog (deep links from notifications).
+  const deepLinkId = Route.useSearch().id;
+  useEffect(() => {
+    if (deepLinkId) openDetail({ id: deepLinkId } as TicketRow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLinkId]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -211,18 +220,12 @@ function AdminTicketsPage() {
     {
       header: m['admin.tickets.user_col'](),
       cell: (r) => (
-        <div className="flex items-center gap-2">
-          <Avatar className="size-7">
-            <AvatarImage src={r.userAvatar || undefined} />
-            <AvatarFallback className="text-xs">
-              {(r.userName || 'U').charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex flex-col">
-            <span>{r.userName || '—'}</span>
-            <span className="text-muted-foreground text-xs">{r.userEmail}</span>
-          </div>
-        </div>
+        <UserCell
+          userId={r.userId}
+          name={r.userName}
+          email={r.userEmail}
+          image={r.userAvatar}
+        />
       ),
     },
     {
@@ -306,8 +309,9 @@ function AdminTicketsPage() {
             emptyText={m['admin.tickets.empty']()}
             search={search}
             onSearchChange={setSearch}
+            searchPlaceholder={m['admin.tickets.search_placeholder']()}
             onRefresh={() => listQuery.refetch()}
-            loading={listQuery.isFetching}
+            loading={listQuery.isFetching || listQuery.isPending}
           />
         </CardContent>
       </Card>
@@ -328,7 +332,13 @@ function AdminTicketsPage() {
               )}
             </DialogTitle>
             {activeTicket && (
-              <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+              <Link
+                to="/admin/users/$id"
+                params={{ id: activeTicket.userId }}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-muted-foreground flex w-fit items-center gap-1.5 text-sm hover:underline"
+              >
                 <Avatar className="size-5">
                   <AvatarImage src={activeTicket.userAvatar || undefined} />
                   <AvatarFallback className="text-[10px]">
@@ -336,7 +346,7 @@ function AdminTicketsPage() {
                   </AvatarFallback>
                 </Avatar>
                 {activeTicket.userName || '—'} · {activeTicket.userEmail}
-              </p>
+              </Link>
             )}
           </DialogHeader>
 
@@ -445,5 +455,7 @@ function AdminTicketsPage() {
 }
 
 export const Route = createFileRoute('/admin/tickets')({
+  validateSearch: (search: Record<string, unknown>): { id?: string } =>
+    typeof search.id === 'string' && search.id ? { id: search.id } : {},
   component: AdminTicketsPage,
 });

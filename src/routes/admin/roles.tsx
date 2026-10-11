@@ -14,6 +14,7 @@ import { z } from 'zod';
 import {
   apiDelete,
   apiGet,
+  apiGetAll,
   apiPost,
   apiPut,
   pageQuery,
@@ -171,16 +172,18 @@ function RolesPage() {
   // Permissions
   async function openPermissions(r: Role) {
     setPermRole(r);
-    const [perms, assigned] = await Promise.all([
-      apiGet<PageResult<Permission>>(
-        '/api/admin/permissions?page=1&pageSize=999'
-      ),
-      apiGet<{ permissionId: string }[]>(
-        `/api/admin/roles/permissions?roleId=${r.id}`
-      ),
-    ]);
-    setAllPermissions(perms.items);
-    setAssignedPermIds(new Set(assigned.map((p) => p.permissionId)));
+    try {
+      const [perms, assigned] = await Promise.all([
+        apiGetAll<Permission>('/api/admin/permissions'),
+        apiGet<{ permissionId: string }[]>(
+          `/api/admin/roles/permissions?roleId=${encodeURIComponent(r.id)}`
+        ),
+      ]);
+      setAllPermissions(perms);
+      setAssignedPermIds(new Set(assigned.map((p) => p.permissionId)));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   }
 
   function togglePermission(permId: string) {
@@ -337,7 +340,7 @@ function RolesPage() {
             search={search}
             onSearchChange={setSearch}
             onRefresh={() => listQuery.refetch()}
-            loading={listQuery.isFetching}
+            loading={listQuery.isFetching || listQuery.isPending}
           />
         </CardContent>
       </Card>
