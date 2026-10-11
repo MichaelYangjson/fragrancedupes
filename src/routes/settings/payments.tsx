@@ -176,7 +176,7 @@ function PaymentsPage() {
             search={search}
             onSearchChange={setSearch}
             onRefresh={() => query.refetch()}
-            loading={query.isFetching}
+            loading={query.isFetching || query.isPending}
           />
         </CardContent>
       </Card>
