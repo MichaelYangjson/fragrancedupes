@@ -64,9 +64,6 @@ function BlogPostPage() {
             <h1 className="text-foreground text-3xl font-semibold tracking-tight md:text-4xl">
               {post.title}
             </h1>
-            {post.description && (
-              <p className="text-muted-foreground mt-3">{post.description}</p>
-            )}
             <div className="text-muted-foreground mt-4 flex items-center gap-4 text-sm">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="size-4" />
@@ -88,6 +85,10 @@ function BlogPostPage() {
               )}
             </div>
           </header>
+
+          {post.description && (
+            <p className="text-muted-foreground mb-6">{post.description}</p>
+          )}
 
           {post.image && (
             <img
