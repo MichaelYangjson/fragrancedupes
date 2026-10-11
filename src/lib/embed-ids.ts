@@ -1,0 +1,71 @@
+/**
+ * Formats for third-party IDs that admin settings feed into inline <script>
+ * tags / script URLs (analytics, ads, customer-service widgets). Anything that
+ * doesn't match is refused on save and dropped at render, so a settings value
+ * can never break out of the script string it is interpolated into.
+ */
+const EMBED_ID_PATTERNS: Record<string, RegExp> = {
+  google_analytics_id: /^[A-Za-z]{1,3}-[A-Za-z0-9-]{4,30}$/, // G-XXXX, UA-1-1
+  adsense_code: /^(ca-)?pub-\d{6,24}$/,
+  crisp_website_id: /^[A-Za-z0-9-]{8,64}$/, // UUID
+  tawk_property_id: /^[A-Za-z0-9]{8,64}$/,
+  tawk_widget_id: /^[A-Za-z0-9_-]{1,64}$/, // e.g. 1h2k3l4m or default
+};
+
+/**
+ * Hosts allowed to serve the Plausible script. A script URL runs with the
+ * site's full authority (including in admins' browsers), so "any https URL"
+ * would let anyone with settings.write load their own JS. Self-hosted
+ * Plausible is opted into by deployment config, never by a settings value:
+ * VITE_PLAUSIBLE_SCRIPT_HOSTS=stats.example.com,plausible.example.org
+ * (read straight from the build/env, deliberately not from the config table).
+ */
+function plausibleHosts(): string[] {
+  const metaEnv: Record<string, string | undefined> =
+    (import.meta as any).env ?? {};
+  const raw =
+    metaEnv.VITE_PLAUSIBLE_SCRIPT_HOSTS ??
+    (typeof process !== 'undefined'
+      ? process.env?.VITE_PLAUSIBLE_SCRIPT_HOSTS
+      : undefined) ??
+    '';
+  return [
+    'plausible.io',
+    ...raw
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean),
+  ];
+}
+
+function isAllowedPlausibleSrc(value: string) {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      plausibleHosts().includes(url.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** True for blank or well-formed values of a known embed setting; other names always pass. */
+export function isValidEmbedSetting(name: string, value: string): boolean {
+  const v = value.trim();
+  if (!v) return true;
+  if (name === 'plausible_src') return isAllowedPlausibleSrc(v);
+  const pattern = EMBED_ID_PATTERNS[name];
+  return pattern ? pattern.test(v) : true;
+}
+
+/** The trimmed value if it is a well-formed embed setting, otherwise ''. */
+export function safeEmbedSetting(
+  name: string,
+  value: string | null | undefined
+): string {
+  const v = value?.trim() || '';
+  return v && isValidEmbedSetting(name, v) ? v : '';
+}

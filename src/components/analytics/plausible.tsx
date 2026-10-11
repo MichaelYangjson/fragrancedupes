@@ -1,3 +1,5 @@
+import { safeEmbedSetting } from '@/lib/embed-ids';
+
 // Plausible script — rendered as native <script> elements (not next/script)
 // so the tags land in the SSR HTML directly. next/script in App Router is a
 // Client Component; inside an async Server Component it only emits an RSC
@@ -11,13 +13,15 @@ export function Plausible({
   domain?: string;
   src?: string;
 }) {
-  if (!src) return null;
+  // Only https on plausible.io or a host listed in VITE_PLAUSIBLE_SCRIPT_HOSTS.
+  const scriptSrc = safeEmbedSetting('plausible_src', src);
+  if (!scriptSrc) return null;
   return (
     <>
       <script
         id="plausible-loader"
         data-domain={domain || undefined}
-        src={src}
+        src={scriptSrc}
         async
       />
       <script

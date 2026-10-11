@@ -17,6 +17,14 @@ async function POST({ request }: { request: Request }) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return respErr('Unauthorized');
 
+    // Per account too: one user can't sidestep the IP bucket by switching networks.
+    const userLimited = enforceMinIntervalRateLimit(request, {
+      intervalMs: 1000,
+      keyPrefix: 'invite-redeem',
+      extraKey: session.user.id,
+    });
+    if (userLimited) return userLimited;
+
     const body = await request.json().catch(() => ({}));
     const code = String(body?.code || '').trim();
     if (!code) return respErr('Invite code is required');
