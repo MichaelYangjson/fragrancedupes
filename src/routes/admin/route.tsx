@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import {
+  Bot,
   CreditCard,
   FolderOpen,
   Home,
@@ -62,6 +63,11 @@ function AdminLayout() {
   ];
 
   const footerNavItems = [
+    {
+      href: '/admin/agent',
+      label: m['admin.nav.agent'](),
+      icon: Bot,
+    },
     {
       href: '/admin/settings',
       label: m['admin.nav.settings'](),
