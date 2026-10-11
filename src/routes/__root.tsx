@@ -13,8 +13,11 @@ import { createServerFn } from '@tanstack/react-start';
 import { ThemeProvider } from 'next-themes';
 
 import { envConfigs } from '@/config';
+import { parseCookieConsent } from '@/lib/cookie-consent';
 import { getQueryClient } from '@/lib/query-client';
 import { getLocale, locales, localizeUrl } from '@/paraglide/runtime.js';
+import { useCookieConsent } from '@/hooks/use-cookie-consent';
+import { CookieConsent } from '@/blocks/cookie-consent';
 import { Ads } from '@/components/analytics/ads';
 import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 import { Plausible } from '@/components/analytics/plausible';
@@ -33,8 +36,15 @@ import '@/styles/globals.css';
 // server function so drizzle/db code never reaches the client bundle.
 const getAnalyticsConfigs = createServerFn().handler(async () => {
   const { getAllConfigs } = await import('@/modules/config/service');
+  const { getCookie } = await import('@tanstack/react-start/server');
   const configs = await getAllConfigs();
+  const cookieConsentEnabled = configs.cookie_consent_enabled === 'true';
   return {
+    cookieConsentEnabled,
+    // The visitor's saved choice, so SSR can render consented scripts.
+    cookieConsent: cookieConsentEnabled
+      ? parseCookieConsent(getCookie('cookie_consent'))
+      : null,
     gaId: configs.google_analytics_id?.trim() || '',
     plausibleDomain: configs.plausible_domain?.trim() || '',
     plausibleSrc: configs.plausible_src?.trim() || '',
@@ -92,6 +102,10 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   const analytics = Route.useLoaderData();
+  const consentEnabled = !!analytics?.cookieConsentEnabled;
+  const consent = useCookieConsent(analytics?.cookieConsent ?? null);
+  // With the banner on, ad scripts wait for an explicit "accept".
+  const adsAllowed = !consentEnabled || consent === 'accepted';
 
   return (
     <QueryClientProvider client={getQueryClient()}>
@@ -106,7 +120,10 @@ function RootComponent() {
         <Toaster position="top-center" richColors />
         <GoogleOneTap />
         {analytics?.gaId ? (
-          <GoogleAnalytics measurementId={analytics.gaId} />
+          <GoogleAnalytics
+            measurementId={analytics.gaId}
+            consentMode={consentEnabled}
+          />
         ) : null}
         {analytics?.plausibleDomain || analytics?.plausibleSrc ? (
           <Plausible
@@ -114,12 +131,17 @@ function RootComponent() {
             src={analytics.plausibleSrc || undefined}
           />
         ) : null}
-        {analytics?.adsenseCode ? <Ads code={analytics.adsenseCode} /> : null}
+        {analytics?.adsenseCode ? (
+          <Ads code={analytics.adsenseCode} loadScript={adsAllowed} />
+        ) : null}
         <CustomerService
           crispWebsiteId={analytics?.crispWebsiteId || undefined}
           tawkPropertyId={analytics?.tawkPropertyId || undefined}
           tawkWidgetId={analytics?.tawkWidgetId || undefined}
         />
+        {consentEnabled ? (
+          <CookieConsent initial={analytics?.cookieConsent ?? null} />
+        ) : null}
       </ThemeProvider>
       {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
     </QueryClientProvider>

@@ -8,8 +8,16 @@ import { LocaleSelector } from '@/components/locale-selector';
 
 export interface FooterColumn {
   title: string;
-  /** external: open in a new tab. Off-site (http) hrefs always open in a new tab. */
-  links: { label: string; href: string; external?: boolean }[];
+  /**
+   * external: open in a new tab. Off-site (http) hrefs always open in a new tab.
+   * onClick: render a button instead of a link (e.g. "Cookie settings").
+   */
+  links: {
+    label: string;
+    href?: string;
+    external?: boolean;
+    onClick?: () => void;
+  }[];
 }
 
 /** Off-site URLs render as plain <a>; internal paths use the locale-aware Link. */
@@ -38,7 +46,7 @@ export function SiteFooter({
     <footer className="bg-neutral-950 text-neutral-100">
       <div className="mx-auto max-w-7xl px-6 pt-14 pb-6 sm:px-10 sm:pt-16 lg:px-16">
         {tagline && (
-          <p className="mb-12 max-w-2xl font-serif text-3xl leading-[1.15] tracking-tight text-neutral-100 italic sm:text-4xl">
+          <p className="mb-12 w-full font-serif text-3xl leading-[1.15] tracking-tight text-neutral-100 italic sm:text-4xl">
             {tagline}
           </p>
         )}
@@ -62,7 +70,15 @@ export function SiteFooter({
                 <ul className="space-y-2">
                   {col.links.map((link) => (
                     <li key={link.label}>
-                      {isExternalHref(link.href) ? (
+                      {link.onClick || !link.href ? (
+                        <button
+                          type="button"
+                          onClick={link.onClick}
+                          className="text-sm text-neutral-400 transition-colors hover:text-neutral-100"
+                        >
+                          {link.label}
+                        </button>
+                      ) : isExternalHref(link.href) ? (
                         <a
                           href={link.href}
                           target="_blank"

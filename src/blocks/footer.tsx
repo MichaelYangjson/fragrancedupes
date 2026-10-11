@@ -1,5 +1,7 @@
 import type { SVGProps } from 'react';
+import { getRouteApi } from '@tanstack/react-router';
 
+import { openCookieSettings } from '@/lib/cookie-consent';
 import { m } from '@/paraglide/messages.js';
 import {
   SiteFooter,
@@ -23,7 +25,11 @@ function XIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+const rootRoute = getRouteApi('__root__');
+
 export function Footer() {
+  const cookieConsentEnabled =
+    !!rootRoute.useLoaderData()?.cookieConsentEnabled;
   const columns: FooterColumn[] = [
     {
       title: m['landing.footer.feature'](),
@@ -52,6 +58,14 @@ export function Footer() {
       links: [
         { label: m['landing.footer.privacy'](), href: '/privacy-policy' },
         { label: m['landing.footer.terms'](), href: '/terms-of-service' },
+        ...(cookieConsentEnabled
+          ? [
+              {
+                label: m['landing.footer.cookie_settings'](),
+                onClick: openCookieSettings,
+              },
+            ]
+          : []),
       ],
     },
   ];
