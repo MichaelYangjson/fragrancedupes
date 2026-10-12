@@ -8,15 +8,18 @@ import {
   subscription,
   ticket,
   user,
+  userEvent,
 } from '@/config/db/schema';
 import { respData, respErr } from '@/lib/resp';
 
+import { customTimelineSources } from '../timeline-sources';
 import type { AdminHandlerContext } from '../types';
 
 /**
  * A user's activity timeline, assembled from the records the app already
- * keeps (sign-up, orders, subscriptions, credits, AI tasks, tickets). No event
- * table: every project gets its full history on upgrade.
+ * keeps (sign-up, orders, subscriptions, credits, AI tasks, tickets), product
+ * events in `user_event` (src/config/events.ts), and any project tables
+ * plugged in through ../timeline-sources.ts.
  *
  * Order: `order=asc` (oldest first, reads as the user's journey) or `desc`
  * (default, newest first). Events sort by (at, key) in that direction.
@@ -25,7 +28,7 @@ import type { AdminHandlerContext } from '../types';
  * that time onward and the merge drops anything not strictly past the cursor.
  */
 
-export type TimelineKind =
+export type BuiltinTimelineKind =
   | 'signup'
   | 'order_created'
   | 'order_paid'
@@ -43,11 +46,14 @@ export type TimelineKind =
 export interface TimelineEvent {
   key: string;
   at: string;
-  kind: TimelineKind;
+  /** A BuiltinTimelineKind, a user_event kind, or a custom source's kind. */
+  kind: string;
   /** Plain-data detail; the UI formats it. */
-  detail: Record<string, string | number | null>;
+  detail: Record<string, string | number | boolean | null>;
   /** Admin page to open for this record, when there is one. */
   ref?: { type: 'order' | 'subscription' | 'credit' | 'ticket'; id: string };
+  /** Internal admin path (custom sources). */
+  href?: string;
 }
 
 const MAX_LIMIT = 100;
@@ -119,6 +125,8 @@ export async function GET({ request }: AdminHandlerContext) {
       tasksCreated,
       tasksFinished,
       tickets,
+      productEvents,
+      customRows,
     ] = await Promise.all([
       db()
         .select({
@@ -299,23 +307,42 @@ export async function GET({ request }: AdminHandlerContext) {
         .where(and(eq(ticket.userId, userId), from(ticket.createdAt)))
         .orderBy(by(ticket.createdAt))
         .limit(limit),
+      db()
+        .select({
+          id: userEvent.id,
+          at: userEvent.createdAt,
+          kind: userEvent.kind,
+          detail: userEvent.detail,
+        })
+        .from(userEvent)
+        .where(and(eq(userEvent.userId, userId), from(userEvent.createdAt)))
+        .orderBy(by(userEvent.createdAt))
+        .limit(limit),
+      Promise.all(
+        customTimelineSources.map(async (source) => ({
+          kind: source.kind,
+          rows: await source.load({ userId, from, by, limit }),
+        }))
+      ),
     ]);
 
     const events: TimelineEvent[] = [];
     const push = (
-      kind: TimelineKind,
+      kind: string,
       id: string,
       at: unknown,
       detail: TimelineEvent['detail'],
-      ref?: TimelineEvent['ref']
+      ref?: TimelineEvent['ref'],
+      href?: string
     ) => {
-      if (!at) return;
+      if (!at || Number.isNaN(toDate(at).getTime())) return;
       events.push({
         key: `${kind}:${id}`,
         at: toDate(at).toISOString(),
         kind,
         detail,
-        ref,
+        ...(ref ? { ref } : {}),
+        ...(href ? { href } : {}),
       });
     };
 
@@ -428,6 +455,24 @@ export async function GET({ request }: AdminHandlerContext) {
           id: t.id,
         }
       );
+
+    for (const e of productEvents) {
+      let detail: TimelineEvent['detail'] = {};
+      try {
+        if (e.detail) detail = JSON.parse(e.detail);
+      } catch {
+        // keep the event, drop an unreadable detail
+      }
+      push(e.kind, e.id, e.at, detail);
+    }
+    for (const source of customRows)
+      for (const row of source.rows) {
+        const href =
+          typeof row.href === 'string' && /^\/(?![/\\])/.test(row.href)
+            ? row.href
+            : undefined;
+        push(source.kind, row.id, row.at, row.detail ?? {}, undefined, href);
+      }
 
     // Negative when `a` comes first in the requested order.
     const compare = (

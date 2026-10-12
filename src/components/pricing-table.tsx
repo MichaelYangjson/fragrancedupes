@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 
 import { apiPost } from '@/lib/api-client';
+import { track } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/components/ui/button';
@@ -86,6 +87,12 @@ export function PricingTable({
   });
 
   function handleCheckout(plan: PricingPlan) {
+    // Shows in the admin user timeline; ignored for signed-out visitors.
+    track('plan_selected', {
+      plan: plan.id,
+      product: plan.productId ?? null,
+      interval: plan.plan?.interval ?? plan.interval ?? null,
+    });
     if (onCheckout) {
       onCheckout(plan);
       return;

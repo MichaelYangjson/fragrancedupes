@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 
 import { tDynamic } from '@/core/i18n/dynamic';
+import { getEventDefinition, type EventTone } from '@/config/events';
 import { apiGet } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -16,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
-type Detail = Record<string, string | number | null>;
+type Detail = Record<string, string | number | boolean | null>;
 
 interface TimelineEvent {
   key: string;
@@ -24,6 +25,7 @@ interface TimelineEvent {
   kind: string;
   detail: Detail;
   ref?: { type: 'order' | 'subscription' | 'credit' | 'ticket'; id: string };
+  href?: string;
 }
 
 interface TimelinePage {
@@ -33,6 +35,25 @@ interface TimelinePage {
 
 // Dot colour: green = money in, red = failures and money out, amber = the
 // user moving toward paying, grey = everything else.
+const TONE_CLASSES: Record<EventTone, string> = {
+  green: 'bg-emerald-500',
+  red: 'bg-red-500',
+  amber: 'bg-amber-500',
+  gray: 'bg-muted-foreground/50',
+};
+
+function toneOf(kind: string) {
+  const tone = getEventDefinition(kind)?.tone;
+  return TONES[kind] || (tone ? TONE_CLASSES[tone] : TONE_CLASSES.gray);
+}
+
+// Registered kinds without a translation fall back to the kind itself.
+function labelOf(kind: string) {
+  const key = `admin.user_detail.timeline_${kind}`;
+  const label = tDynamic(key);
+  return label === key ? kind : label;
+}
+
 const TONES: Record<string, string> = {
   order_paid: 'bg-emerald-500',
   subscription_started: 'bg-emerald-500',
@@ -87,7 +108,10 @@ function describe(kind: string, d: Detail): string {
       case 'ticket_opened':
         return [d.title];
       default:
-        return [];
+        // Product events and custom sources: show the detail values.
+        return Object.values(d).map((v) =>
+          typeof v === 'boolean' ? String(v) : v
+        );
     }
   })();
   return parts
@@ -161,16 +185,16 @@ export function UserTimeline({ userId }: { userId: string }) {
           <ol className="border-border relative ml-1.5 border-l">
             {events.map((e) => {
               const detail = describe(e.kind, e.detail);
-              const title = tDynamic(`admin.user_detail.timeline_${e.kind}`);
+              const title = labelOf(e.kind);
               return (
                 <li key={e.key} className="relative">
                   <span
                     className={cn(
                       'ring-background pointer-events-none absolute top-1/2 -left-[5px] z-10 size-2.5 -translate-y-1/2 rounded-full ring-2',
-                      TONES[e.kind] || 'bg-muted-foreground/50'
+                      toneOf(e.kind)
                     )}
                   />
-                  <EventRow eventRef={e.ref}>
+                  <EventRow eventRef={e.ref} href={e.href}>
                     <span className="text-muted-foreground shrink-0 tabular-nums">
                       {formatDateTime(e.at)}
                     </span>
@@ -212,13 +236,21 @@ const ROW =
 // timeline where it was). Events without an admin page stay plain.
 function EventRow({
   eventRef,
+  href,
   children,
 }: {
   eventRef?: TimelineEvent['ref'];
+  href?: string;
   children: ReactNode;
 }) {
-  if (!eventRef) return <div className={ROW}>{children}</div>;
   const className = cn(ROW, 'hover:bg-muted transition-colors');
+  if (href)
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  if (!eventRef) return <div className={ROW}>{children}</div>;
   switch (eventRef.type) {
     case 'order':
       return (

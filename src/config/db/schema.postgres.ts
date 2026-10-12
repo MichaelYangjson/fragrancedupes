@@ -670,3 +670,28 @@ export const adminExecution = table(
 );
 
 export type AdminExecution = typeof adminExecution.$inferSelect;
+
+// Product events (paywall hits, plan picks, risk flags …) that no other table
+// records. Kinds are registered in src/config/events.ts; written through
+// recordEvent() (server) or track() (client, registered kinds only). Shown in
+// the admin user timeline next to orders, credits and tasks.
+export const userEvent = table(
+  'user_event',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    detail: text('detail'),
+    source: text('source').notNull(), // server | client
+    createdAt: timestamp('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_user_event_user_created').on(t.userId, t.createdAt),
+    index('idx_user_event_kind_created').on(t.kind, t.createdAt),
+  ]
+);
+
+export type UserEvent = typeof userEvent.$inferSelect;
+export type NewUserEvent = typeof userEvent.$inferInsert;
