@@ -229,6 +229,8 @@ export function buildPaymentVars(params: {
     | 'planName'
     | 'creditsAmount'
     | 'discountCode'
+    | 'discountAmount'
+    | 'discountCurrency'
     | 'userEmail'
     | 'paymentEmail'
     | 'paidAt'
@@ -286,7 +288,7 @@ export function buildPaymentVars(params: {
     payment_type: o.paymentType || '',
     order_no: o.orderNo,
     amount: formatMoney(o.paymentAmount ?? o.amount, currency),
-    list_amount: formatMoney(o.amount, o.currency),
+    list_amount: listAmount(o),
     product_name: o.productName || '',
     plan_name: o.planName || o.productName || '',
     credits: o.creditsAmount ? String(o.creditsAmount) : '',
@@ -305,6 +307,31 @@ export function buildPaymentVars(params: {
     locale: u?.locale || '',
     admin_url: `${adminBase(configs)}/admin/payments?search=${encodeURIComponent(o.orderNo)}`,
   };
+}
+
+// Price before the coupon. `order.amount` can't be used as is: an in-house
+// coupon is subtracted from it at checkout, while a provider coupon (Stripe
+// promotion code) leaves it at the catalog price. Paid + discount is right
+// for both whenever the discount is in the currency that was charged.
+function listAmount(
+  o: Pick<
+    Order,
+    | 'amount'
+    | 'currency'
+    | 'paymentAmount'
+    | 'paymentCurrency'
+    | 'discountAmount'
+    | 'discountCurrency'
+  >
+) {
+  const currency = o.paymentCurrency || o.currency;
+  const discount = o.discountAmount || 0;
+  const sameCurrency =
+    !o.discountCurrency ||
+    o.discountCurrency.toLowerCase() === (currency || '').toLowerCase();
+  if (discount > 0 && sameCurrency)
+    return formatMoney((o.paymentAmount ?? o.amount) + discount, currency);
+  return formatMoney(o.amount, o.currency);
 }
 
 export function renderPaymentMessage(
@@ -417,6 +444,8 @@ export async function sendTestPaymentNotification(
       planName: 'Pro',
       creditsAmount: 50000,
       discountCode: null,
+      discountAmount: null,
+      discountCurrency: null,
       userEmail: 'buyer@example.com',
       paymentEmail: null,
       paidAt: now,
