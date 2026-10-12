@@ -921,7 +921,7 @@
   "admin.settings.fields.google_analytics_id": "Measurement ID",
   "admin.settings.fields.plausible_domain": "Domain",
   "admin.settings.fields.plausible_src": "Script Src",
-  "admin.settings.tips.plausible_src": "Paste the script URL from Plausible. Accepted: an https URL on plausible.io, or a same-site proxy path like /js/script.js. For self-hosted Plausible, add its host to VITE_PLAUSIBLE_SCRIPT_HOSTS in the deployment env (comma-separated) and rebuild; setting it only at runtime has no effect.",
+  "admin.settings.tips.plausible_src": "Paste the script URL from Plausible. Accepted: an https URL on plausible.io, or a same-site proxy path like /js/script.js. For self-hosted Plausible, add its host to the server env var PLAUSIBLE_SCRIPT_HOSTS (comma-separated), then restart or redeploy. No rebuild needed.",
   "admin.settings.fields.cookie_consent_enabled": "Enable Cookie Banner",
   "admin.settings.tips.cookie_consent_enabled": "Recommended if you serve visitors in the EU/UK and use Google Analytics or AdSense.",
   "admin.settings.fields.adsense_code": "Publisher ID",

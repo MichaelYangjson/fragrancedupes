@@ -37,7 +37,14 @@ import '@/styles/globals.css';
 const getAnalyticsConfigs = createServerFn().handler(async () => {
   const { getAllConfigs } = await import('@/modules/config/service');
   const { getCookie } = await import('@tanstack/react-start/server');
+  const { safeEmbedSetting } = await import('@/lib/embed-ids');
   const configs = await getAllConfigs();
+  // Host allow-list (PLAUSIBLE_SCRIPT_HOSTS) is runtime server env. A
+  // configured src that fails it turns Plausible off rather than falling
+  // back to the plausible.io script.
+  const rawPlausibleSrc = configs.plausible_src?.trim() || '';
+  const plausibleSrc = safeEmbedSetting('plausible_src', rawPlausibleSrc);
+  const plausibleOff = !!rawPlausibleSrc && !plausibleSrc;
   const cookieConsentEnabled = configs.cookie_consent_enabled === 'true';
   return {
     cookieConsentEnabled,
@@ -46,8 +53,8 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
       ? parseCookieConsent(getCookie('cookie_consent'))
       : null,
     gaId: configs.google_analytics_id?.trim() || '',
-    plausibleDomain: configs.plausible_domain?.trim() || '',
-    plausibleSrc: configs.plausible_src?.trim() || '',
+    plausibleDomain: plausibleOff ? '' : configs.plausible_domain?.trim() || '',
+    plausibleSrc,
     adsenseCode: configs.adsense_code?.trim() || '',
     crispWebsiteId:
       configs.crisp_enabled === 'true'

@@ -1,4 +1,4 @@
-import { safeEmbedSetting } from '@/lib/embed-ids';
+import { isScriptUrlShape } from '@/lib/embed-ids';
 
 // Plausible script — rendered as native <script> elements (not next/script)
 // so the tags land in the SSR HTML directly. next/script in App Router is a
@@ -13,9 +13,10 @@ export function Plausible({
   domain?: string;
   src?: string;
 }) {
-  // A same-site path, or https on plausible.io or a VITE_PLAUSIBLE_SCRIPT_HOSTS host.
-  const scriptSrc = safeEmbedSetting('plausible_src', src);
-  if (!scriptSrc) return null;
+  // The host was checked on the server against PLAUSIBLE_SCRIPT_HOSTS (see
+  // __root.tsx); here only the shape, which needs no server config.
+  const scriptSrc = src.trim();
+  if (!scriptSrc || !isScriptUrlShape(scriptSrc)) return null;
   return (
     <>
       <script

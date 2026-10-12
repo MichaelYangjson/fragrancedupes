@@ -283,7 +283,32 @@ test('the Plausible script must come from plausible.io or a deployment-listed ho
     '/\\/evil.example/x.js',
   ])
     assert.equal(isValidEmbedSetting('plausible_src', src), false, src);
-  process.env.VITE_PLAUSIBLE_SCRIPT_HOSTS = 'stats.example.com';
+  // Runtime server env, and the older build-time name, both count.
+  for (const name of [
+    'PLAUSIBLE_SCRIPT_HOSTS',
+    'VITE_PLAUSIBLE_SCRIPT_HOSTS',
+  ]) {
+    process.env[name] = 'other.example, Stats.Example.com';
+    assert.equal(
+      isValidEmbedSetting(
+        'plausible_src',
+        'https://stats.example.com/js/script.js'
+      ),
+      true,
+      name
+    );
+    delete process.env[name];
+  }
+  assert.equal(
+    isValidEmbedSetting(
+      'plausible_src',
+      'https://stats.example.com/js/script.js'
+    ),
+    false
+  );
+  (globalThis as any).__CF_ENV__ = {
+    PLAUSIBLE_SCRIPT_HOSTS: 'stats.example.com',
+  };
   assert.equal(
     isValidEmbedSetting(
       'plausible_src',
@@ -291,5 +316,5 @@ test('the Plausible script must come from plausible.io or a deployment-listed ho
     ),
     true
   );
-  delete process.env.VITE_PLAUSIBLE_SCRIPT_HOSTS;
+  delete (globalThis as any).__CF_ENV__;
 });

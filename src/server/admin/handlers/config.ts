@@ -1,4 +1,8 @@
-import { getAdminConfigs, saveConfigs } from '@/modules/config/service';
+import {
+  getAdminConfigs,
+  getAllConfigs,
+  saveConfigs,
+} from '@/modules/config/service';
 import { getRoleByName, roleGrantsAdmin } from '@/modules/rbac/service';
 import { isValidEmbedSetting } from '@/lib/embed-ids';
 import { respData, respErr, respOk } from '@/lib/resp';
@@ -38,14 +42,17 @@ export async function POST({ request, actor }: AdminHandlerContext) {
       }
     }
 
-    // These values end up inside inline <script> tags / script URLs.
+    // These values end up inside inline <script> tags / script URLs. Only
+    // values being changed are checked: the settings form posts every field
+    // of the tab, and a stored value that stopped passing (e.g. a
+    // self-hosted Plausible host not yet in PLAUSIBLE_SCRIPT_HOSTS) must not
+    // block saving the others. It is still dropped at render.
+    const stored = await getAllConfigs();
     for (const [name, value] of Object.entries(body)) {
-      if (typeof value === 'string' && !isValidEmbedSetting(name, value)) {
-        if (name === 'plausible_src') {
-          return respErr(
-            'plausible_src must be a same-site path (e.g. /js/script.js) or an https URL on plausible.io. For a self-hosted Plausible, add its host to VITE_PLAUSIBLE_SCRIPT_HOSTS in the deployment env and rebuild.'
-          );
-        }
+      if (typeof value !== 'string') continue;
+      if (value.trim() === (stored[name] ?? '').trim()) continue;
+      if (!isValidEmbedSetting(name, value)) {
+        if (name === 'plausible_src') return respErr(plausibleSrcError(value));
         return respErr(`Invalid format for ${name}`);
       }
     }
@@ -55,4 +62,14 @@ export async function POST({ request, actor }: AdminHandlerContext) {
   } catch (error: any) {
     return respErr(error.message || 'Internal error');
   }
+}
+
+function plausibleSrcError(value: string) {
+  let host = '';
+  try {
+    host = new URL(value.trim()).hostname;
+  } catch {}
+  if (!host || !/^https:/i.test(value.trim()))
+    return 'plausible_src must be a same-site path (e.g. /js/script.js) or an https URL.';
+  return `The Plausible script host ${host} is not allowed. Add PLAUSIBLE_SCRIPT_HOSTS=${host} to the server environment (comma-separate several hosts), then restart or redeploy. No rebuild needed.`;
 }

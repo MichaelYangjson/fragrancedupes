@@ -34,6 +34,11 @@ the project last pulled**, oldest of those first.
    `pnpm test:*` scripts. On Workers, also run `pnpm cf:build`.
 7. **Record the sync.** End the upgrade commit with
    `Template-sync: <template sha>`.
+8. **Hand over what code can't do.** Some items need the project owner:
+   deployment env vars, running migrations on production, re-entering
+   secrets. List every such unchecked item to the user when the upgrade is
+   done, with the exact value to set (e.g. `PLAUSIBLE_SCRIPT_HOSTS=stats.example.com`,
+   taken from the project's own settings), not just a link to this file.
 
 When you change the template itself, add an entry here for anything an
 existing project must act on. That covers schema, env vars, renamed or removed
@@ -49,8 +54,22 @@ exports, permission codes, and behavior that changes for end users.
       `schema.ts` from the template for your dialect and apply it (steps 3–4).
       Nothing existing changes.
 - [ ] **Permissions**: run step 5 to register `admin.passwords.reset`.
+- [ ] **Self-hosted Plausible** (only if admin Settings → Analytics → Plausible
+      script URL is a full URL on a host other than `plausible.io`): set the
+      server env var `PLAUSIBLE_SCRIPT_HOSTS` to that host, e.g.
+      `PLAUSIBLE_SCRIPT_HOSTS=stats.example.com`. On Workers put it in
+      wrangler `vars`; on Docker/Node in the container or server env. A
+      restart or redeploy is enough. Until it is set, the script does not load
+      and saving that URL is refused. This replaces the build-time
+      `VITE_PLAUSIBLE_SCRIPT_HOSTS` from 2026-10-11, which still works.
+      Same-site proxy paths like `/js/script.js` need nothing.
 
 ### New, no action needed
+
+- **Settings save** only validates fields that changed, so a stored
+  Plausible URL that no longer passes no longer blocks saving the rest of
+  the tab (e.g. the Google Analytics ID). The save error names the host to
+  add.
 
 - **Product events**: register kinds in `src/config/events.ts`. Record them
   with `recordEvent()` (`@/modules/events/service`) on the server, or with
@@ -99,7 +118,9 @@ exports, permission codes, and behavior that changes for end users.
       `seroval`/`seroval-plugins` are pinned to `1.6.8` through pnpm overrides.
 - [ ] **Permissions**: run step 5. New codes include `admin.payments.refund`
       and the analytics and agent operations.
-- [ ] **Self-hosted Plausible**: if `plausible_src` is a full URL on a host
+- [ ] **Self-hosted Plausible**: superseded by the 2026-10-12 entry (runtime
+      `PLAUSIBLE_SCRIPT_HOSTS`, no rebuild). Old text kept for reference: if
+      `plausible_src` is a full URL on a host
       other than `plausible.io` (e.g. `https://stats.example.com/js/script.js`),
       add that host to `VITE_PLAUSIBLE_SCRIPT_HOSTS` (comma-separated, exact
       hostnames) and **rebuild**. It is a `VITE_` var, so it is baked into the
@@ -174,7 +195,8 @@ grant_<orderNo>`, so the unique index allows one grant per order. Older
   `crisp_website_id`, `tawk_property_id`, `tawk_widget_id` must match their
   provider's format (see `src/lib/embed-ids.ts`), and `plausible_src` must be
   a same-site path or an https URL on `plausible.io` or on a host listed in
-  the deployment env `VITE_PLAUSIBLE_SCRIPT_HOSTS`. Bad values are refused on save. Values already stored in the
+  the deployment env `PLAUSIBLE_SCRIPT_HOSTS` (since 2026-10-12; previously
+  the build-time `VITE_PLAUSIBLE_SCRIPT_HOSTS`). Bad values are refused on save. Values already stored in the
   database that don't match are no longer rendered, so check these settings
   after upgrading.
 - **Checkout return page**: after a successful payment the user now lands on

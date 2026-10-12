@@ -921,7 +921,7 @@
   "admin.settings.fields.google_analytics_id": "Measurement ID",
   "admin.settings.fields.plausible_domain": "域名",
   "admin.settings.fields.plausible_src": "脚本地址",
-  "admin.settings.tips.plausible_src": "填写 Plausible 提供的脚本地址。支持 plausible.io 的 https 地址,或 /js/script.js 这类同站代理路径。自托管 Plausible 需要在部署环境变量 VITE_PLAUSIBLE_SCRIPT_HOSTS 中加入其域名(多个用逗号分隔)并重新构建,只在运行时设置不生效。",
+  "admin.settings.tips.plausible_src": "填写 Plausible 提供的脚本地址。支持 plausible.io 的 https 地址,或 /js/script.js 这类同站代理路径。自托管 Plausible 需要在服务端环境变量 PLAUSIBLE_SCRIPT_HOSTS 中加入其域名(多个用逗号分隔),然后重启或重新部署即可,无需重新构建。",
   "admin.settings.fields.cookie_consent_enabled": "启用 Cookie 弹框",
   "admin.settings.tips.cookie_consent_enabled": "如果有欧盟/英国访客，并且使用了 Google Analytics 或 AdSense，建议开启。",
   "admin.settings.fields.adsense_code": "Publisher ID",

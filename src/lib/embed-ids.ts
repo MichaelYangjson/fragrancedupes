@@ -17,20 +17,28 @@ const EMBED_ID_PATTERNS: Record<string, RegExp> = {
  * site's full authority (including in admins' browsers), so "any https URL"
  * would let anyone with settings.write load their own JS. Self-hosted
  * Plausible is opted into by deployment config, never by a settings value:
- * VITE_PLAUSIBLE_SCRIPT_HOSTS=stats.example.com,plausible.example.org
- * (read straight from the build/env, deliberately not from the config table).
- * It is baked into the client bundle, so set it at build time. Same-site paths
- * (a /js/script.js proxy) are always allowed.
+ * PLAUSIBLE_SCRIPT_HOSTS=stats.example.com,plausible.example.org
+ *
+ * Read at runtime on the server (process.env, or the Workers env), so a
+ * restart or redeploy picks it up without a rebuild. The older build-time
+ * VITE_PLAUSIBLE_SCRIPT_HOSTS still counts. Same-site paths (a
+ * /js/script.js proxy) are always allowed.
  */
-function plausibleHosts(): string[] {
+export function plausibleScriptHosts(): string[] {
+  const g = globalThis as any;
+  const runtime: Record<string, string | undefined> = {
+    ...(g.__CF_ENV__ ?? {}),
+    ...(typeof process !== 'undefined' ? process.env : {}),
+  };
   const metaEnv: Record<string, string | undefined> =
     (import.meta as any).env ?? {};
-  const raw =
-    metaEnv.VITE_PLAUSIBLE_SCRIPT_HOSTS ??
-    (typeof process !== 'undefined'
-      ? process.env?.VITE_PLAUSIBLE_SCRIPT_HOSTS
-      : undefined) ??
-    '';
+  const raw = [
+    runtime.PLAUSIBLE_SCRIPT_HOSTS,
+    runtime.VITE_PLAUSIBLE_SCRIPT_HOSTS,
+    metaEnv.VITE_PLAUSIBLE_SCRIPT_HOSTS,
+  ]
+    .filter((v) => typeof v === 'string')
+    .join(',');
   return [
     'plausible.io',
     ...raw
@@ -40,7 +48,12 @@ function plausibleHosts(): string[] {
   ];
 }
 
-function isAllowedPlausibleSrc(value: string) {
+/**
+ * A same-site path or a credential-free https URL. Only the shape: which
+ * hosts may serve the script is checked on the server (isValidEmbedSetting),
+ * because the host list is server runtime config the browser can't see.
+ */
+export function isScriptUrlShape(value: string): boolean {
   // A same-site path (e.g. a /js/script.js proxy) serves the site's own code.
   // Resolving it against a sentinel origin rejects //host and /\host tricks.
   if (value.startsWith('/')) {
@@ -53,15 +66,16 @@ function isAllowedPlausibleSrc(value: string) {
   }
   try {
     const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      !url.username &&
-      !url.password &&
-      plausibleHosts().includes(url.hostname.toLowerCase())
-    );
+    return url.protocol === 'https:' && !url.username && !url.password;
   } catch {
     return false;
   }
+}
+
+function isAllowedPlausibleSrc(value: string) {
+  if (!isScriptUrlShape(value)) return false;
+  if (value.startsWith('/')) return true;
+  return plausibleScriptHosts().includes(new URL(value).hostname.toLowerCase());
 }
 
 /** True for blank or well-formed values of a known embed setting; other names always pass. */
