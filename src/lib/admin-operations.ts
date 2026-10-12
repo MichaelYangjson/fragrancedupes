@@ -92,6 +92,21 @@ export const adminOperations: AdminOperation[] = [
     remove
   ),
   op(
+    'users_timeline',
+    "A user's activity timeline: sign-up (with source), orders created/paid/failed/refunded, subscriptions started/canceled, credit grants and charges, AI tasks created/succeeded/failed, tickets opened. order=asc gives oldest first (the user's journey); default desc is newest first. Page by passing nextCursor back as cursor with the same order.",
+    'users.read',
+    'GET',
+    'users/timeline',
+    z
+      .object({
+        userId: id,
+        order: z.enum(['asc', 'desc']).optional(),
+        cursor: z.string().max(300).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+      })
+      .strict()
+  ),
+  op(
     'users_set_password',
     "Set a user's sign-in password (adds an email/password login if the user only used OAuth) and sign them out everywhere. Admin console only: rejected for API keys. Cannot target a user whose roles exceed the caller's permissions.",
     'passwords.reset',

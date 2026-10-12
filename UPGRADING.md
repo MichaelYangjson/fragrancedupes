@@ -162,6 +162,11 @@ grant_<orderNo>`, so the unique index allows one grant per order. Older
   `utm_source` filter (`users_sources` operation, `GET /api/admin/users/sources`,
   `users.read`). The subscriptions and credits list APIs now also return
   `userName` / `userImage`.
+- User detail page: an "Activity" timeline (`users_timeline`,
+  `GET /api/admin/users/timeline?userId=`, `users.read`). It is assembled from
+  existing tables: sign-up, orders created, paid, closed and refunded,
+  subscriptions, credit grants and charges, AI tasks and tickets. There is no
+  new table, so existing history shows up right away.
 - Admin users list: "Set password" in the row menu
   (`users_set_password`, `POST /api/admin/users/password`). It needs the
   dedicated `admin.passwords.reset` code, which sits outside `admin.users.*`

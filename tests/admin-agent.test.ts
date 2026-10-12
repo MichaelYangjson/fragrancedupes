@@ -246,7 +246,7 @@ test('agent permissions are exactly its RBAC roles, and roles can never exceed t
   );
   assert.deepEqual(
     operationCatalog(actor).map((op) => op.name),
-    ['users_list', 'users_sources', 'users_get']
+    ['users_list', 'users_sources', 'users_get', 'users_timeline']
   );
   assert.equal((await request('users_list', {}, readToken)).status, 200);
   assert.equal(
@@ -858,7 +858,7 @@ test('remote MCP lists scoped tools, executes a tool, and rejects missing token 
   try {
     assert.deepEqual(
       (await client.listTools()).tools.map((tool) => tool.name),
-      ['users_list', 'users_sources', 'users_get']
+      ['users_list', 'users_sources', 'users_get', 'users_timeline']
     );
     const result = await client.callTool({
       name: 'users_list',
@@ -890,7 +890,7 @@ test('stdio MCP and standalone skill client use the published API contract', asy
   try {
     assert.deepEqual(
       (await client.listTools()).tools.map((tool) => tool.name),
-      ['users_list', 'users_sources', 'users_get']
+      ['users_list', 'users_sources', 'users_get', 'users_timeline']
     );
     const result = await client.callTool({
       name: 'users_list',
@@ -912,7 +912,7 @@ test('stdio MCP and standalone skill client use the published API contract', asy
     baseUrl,
     token: readToken,
   });
-  assert.equal(result.result.data.length, 3);
+  assert.equal(result.result.data.length, 4);
 });
 test('skill client manages several projects in a private store and never prints keys', async () => {
   const client =
@@ -984,7 +984,7 @@ test('skill client manages several projects in a private store and never prints 
     assert(!out.includes(readToken) && !out.includes(fullToken));
   }
   assert.equal(JSON.parse(listed).length, 3);
-  assert.equal(JSON.parse(called).data.length, 3);
+  assert.equal(JSON.parse(called).data.length, 4);
   await run(['remove', 'gamma']);
   assert.equal(JSON.parse(await run(['projects'])).length, 2);
 });

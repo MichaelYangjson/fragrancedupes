@@ -29,6 +29,8 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { UserTimeline } from './-user-timeline';
+
 interface UserDetail {
   user: {
     id: string;
@@ -335,6 +337,7 @@ function UserDetailPage() {
         </CardContent>
       </Card>
 
+      <UserTimeline userId={user.id} />
       <UserOrders userId={user.id} />
       <UserCredits userId={user.id} />
     </div>
