@@ -78,7 +78,8 @@ src/
 │   ├── rbac/service.ts          # Role/permission checks, wildcard matching
 │   ├── config/service.ts        # DB key-value config with 1h cache
 │   ├── ai-tasks/service.ts      # AI task tracking with credit deduction/revocation
-│   └── notify/service.ts        # Bot notifications (paid orders) + client-safe templates.ts
+│   ├── notify/service.ts        # Bot notifications (paid orders) + client-safe templates.ts
+│   └── events/service.ts        # Product events (recordEvent) shown in the admin user timeline
 │
 ├── config/
 │   ├── index.ts                 # All env vars (app, db, auth, stripe, resend, storage, ai, locale)
@@ -418,6 +419,28 @@ try {
 - Test on the D1 path: `pnpm test:atomic` (SQLite batch),
   `pnpm test:atomic:d1` (real local D1 via wrangler), and
   `ATOMIC_PG_URL=… pnpm test:atomic:pg` (Postgres transaction).
+
+### Product events (admin user timeline)
+
+The admin user detail page shows a timeline of everything a user did. Orders,
+subscriptions, credits, AI tasks and tickets appear automatically. For
+anything else:
+
+- **Nothing records it yet** (paywall hit, plan picked, risk flag): register
+  the kind in `src/config/events.ts`, then record it.
+  - Server: `await recordEvent({ userId, kind, detail })` from
+    `@/modules/events/service`. It never throws. Call it from the API route,
+    not from another module's service, because modules don't import each
+    other.
+  - Browser: `track(kind, detail)` from `@/lib/track`, only for kinds marked
+    `client: true`. Never mark money, risk or permission events `client`,
+    because anyone can send those.
+  - `detail` is flat: at most 10 keys of short strings, numbers or booleans.
+    Never put secrets or personal data in it.
+- **Already a row in your own table**: add a source to
+  `src/server/admin/timeline-sources.ts` instead of recording it twice.
+- Label each kind with `admin.user_detail.timeline_<kind>` in both
+  `messages/en.json` and `messages/zh.json`.
 
 ### shadcn/ui v4 (Base Nova)
 

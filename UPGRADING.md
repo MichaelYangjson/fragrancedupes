@@ -41,6 +41,44 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-10-12: Activity timeline, product events, admin password reset
+
+### Action required
+
+- [ ] **Schema**: one new table, `user_event` (product events). Port it into
+      `schema.ts` from the template for your dialect and apply it (steps 3–4).
+      Nothing existing changes.
+- [ ] **Permissions**: run step 5 to register `admin.passwords.reset`.
+
+### New, no action needed
+
+- **Product events**: register kinds in `src/config/events.ts`. Record them
+  with `recordEvent()` (`@/modules/events/service`) on the server, or with
+  `track()` (`@/lib/track`) from the browser for kinds marked
+  `client: true`. Browser reports go through `POST /api/events`, which is
+  signed-in only, same-origin only, rate-limited, and capped to a small flat
+  detail. `PricingTable` reports `plan_selected`. See AGENTS.md → "Product
+  events".
+- **Custom timeline sources**: `src/server/admin/timeline-sources.ts` plugs
+  rows from the project's own tables into the timeline.
+- User detail page: an "Activity" timeline (`users_timeline`,
+  `GET /api/admin/users/timeline?userId=`, `users.read`). Built-in events
+  come from existing tables, so existing history shows up right away: sign-up,
+  orders created, paid, closed and refunded, subscriptions, credit grants and
+  charges, AI tasks and tickets. It shows oldest first by default, with a
+  toggle. Each row opens its record. The subscriptions and credits admin pages
+  now accept `?search=`.
+- Admin users list: "Set password" in the row menu
+  (`users_set_password`, `POST /api/admin/users/password`). It needs the
+  dedicated `admin.passwords.reset` code, which sits outside `admin.users.*`
+  so the `admin` role does not pick it up; only `super_admin` has it unless you
+  grant it (run step 5 to register the row). It signs the user out everywhere,
+  adds an email/password login for OAuth-only users, refuses agent API keys,
+  and refuses users whose roles exceed the caller's permissions. The row menu
+  is also wider so labels no longer wrap.
+
+---
+
 ## 2026-10-11: Atomic writes on D1, payment hardening, Agent API
 
 ### Action required
@@ -162,16 +200,3 @@ grant_<orderNo>`, so the unique index allows one grant per order. Older
   `utm_source` filter (`users_sources` operation, `GET /api/admin/users/sources`,
   `users.read`). The subscriptions and credits list APIs now also return
   `userName` / `userImage`.
-- User detail page: an "Activity" timeline (`users_timeline`,
-  `GET /api/admin/users/timeline?userId=`, `users.read`). It is assembled from
-  existing tables: sign-up, orders created, paid, closed and refunded,
-  subscriptions, credit grants and charges, AI tasks and tickets. There is no
-  new table, so existing history shows up right away.
-- Admin users list: "Set password" in the row menu
-  (`users_set_password`, `POST /api/admin/users/password`). It needs the
-  dedicated `admin.passwords.reset` code, which sits outside `admin.users.*`
-  so the `admin` role does not pick it up; only `super_admin` has it unless you
-  grant it (run step 5 to register the row). It signs the user out everywhere,
-  adds an email/password login for OAuth-only users, refuses agent API keys,
-  and refuses users whose roles exceed the caller's permissions. The row menu
-  is also wider so labels no longer wrap.

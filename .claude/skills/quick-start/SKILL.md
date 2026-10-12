@@ -288,9 +288,11 @@ Connect landing page elements to modules:
 | "Sign Up" CTA | → `/sign-up` (auth, locale-aware Link) |
 | Pricing toggle (monthly/annual) | Client-side state, pass to checkout |
 | Feature usage stats on dashboard | → `/api/credits` for balance |
+| Paywall / "upgrade" / out-of-credits prompt | → `track('paywall_hit', { feature })` from `@/lib/track` (shows in the admin user timeline) |
+| Server-side block (abuse, risk check) | → `recordEvent({ userId, kind: 'risk_flagged', detail })` in the API route |
 | User settings | Already wired (`/settings/profile`) |
 | API key management | Already wired (`/settings/apikeys`) |
-| Admin panel | Already wired (`/admin`) |
+| Admin panel | Already wired (`/admin`). Users → detail shows each user's activity timeline |
 | Privacy/Terms footer links | Already wired (`/privacy-policy`, `/terms-of-service`) |
 
 ---
