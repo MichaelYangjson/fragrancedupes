@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
@@ -23,7 +23,7 @@ interface TimelineEvent {
   at: string;
   kind: string;
   detail: Detail;
-  ref?: { type: 'order' | 'ticket'; id: string };
+  ref?: { type: 'order' | 'subscription' | 'credit' | 'ticket'; id: string };
 }
 
 interface TimelinePage {
@@ -163,34 +163,27 @@ export function UserTimeline({ userId }: { userId: string }) {
               const detail = describe(e.kind, e.detail);
               const title = tDynamic(`admin.user_detail.timeline_${e.kind}`);
               return (
-                <li
-                  key={e.key}
-                  className="relative flex min-w-0 items-baseline gap-3 py-1.5 pl-5 text-sm"
-                >
+                <li key={e.key} className="relative">
                   <span
                     className={cn(
-                      'ring-background absolute top-1/2 -left-[5px] size-2.5 -translate-y-1/2 rounded-full ring-2',
+                      'ring-background pointer-events-none absolute top-1/2 -left-[5px] z-10 size-2.5 -translate-y-1/2 rounded-full ring-2',
                       TONES[e.kind] || 'bg-muted-foreground/50'
                     )}
                   />
-                  <span className="text-muted-foreground shrink-0 tabular-nums">
-                    {formatDateTime(e.at)}
-                  </span>
-                  <span className="shrink-0 font-medium">
-                    {e.ref ? (
-                      <EventLink eventRef={e.ref}>{title}</EventLink>
-                    ) : (
-                      title
-                    )}
-                  </span>
-                  {detail && (
-                    <span
-                      className="text-muted-foreground min-w-0 truncate"
-                      title={detail}
-                    >
-                      {detail}
+                  <EventRow eventRef={e.ref}>
+                    <span className="text-muted-foreground shrink-0 tabular-nums">
+                      {formatDateTime(e.at)}
                     </span>
-                  )}
+                    <span className="shrink-0 font-medium">{title}</span>
+                    {detail && (
+                      <span
+                        className="text-muted-foreground min-w-0 truncate"
+                        title={detail}
+                      >
+                        {detail}
+                      </span>
+                    )}
+                  </EventRow>
                 </li>
               );
             })}
@@ -212,31 +205,64 @@ export function UserTimeline({ userId }: { userId: string }) {
   );
 }
 
-function EventLink({
+const ROW =
+  'ml-2 flex min-w-0 items-baseline gap-3 rounded-md py-1.5 pr-2 pl-3 text-sm';
+
+// The whole row opens the record it came from (in a new tab, keeping the
+// timeline where it was). Events without an admin page stay plain.
+function EventRow({
   eventRef,
   children,
 }: {
-  eventRef: NonNullable<TimelineEvent['ref']>;
-  children: string;
+  eventRef?: TimelineEvent['ref'];
+  children: ReactNode;
 }) {
-  const className = 'hover:underline underline-offset-4';
-  return eventRef.type === 'order' ? (
-    <Link
-      to="/admin/payments"
-      search={{ search: eventRef.id }}
-      target="_blank"
-      className={className}
-    >
-      {children}
-    </Link>
-  ) : (
-    <Link
-      to="/admin/tickets"
-      search={{ id: eventRef.id }}
-      target="_blank"
-      className={className}
-    >
-      {children}
-    </Link>
-  );
+  if (!eventRef) return <div className={ROW}>{children}</div>;
+  const className = cn(ROW, 'hover:bg-muted transition-colors');
+  switch (eventRef.type) {
+    case 'order':
+      return (
+        <Link
+          to="/admin/payments"
+          search={{ search: eventRef.id }}
+          target="_blank"
+          className={className}
+        >
+          {children}
+        </Link>
+      );
+    case 'subscription':
+      return (
+        <Link
+          to="/admin/subscriptions"
+          search={{ search: eventRef.id }}
+          target="_blank"
+          className={className}
+        >
+          {children}
+        </Link>
+      );
+    case 'credit':
+      return (
+        <Link
+          to="/admin/credits"
+          search={{ search: eventRef.id }}
+          target="_blank"
+          className={className}
+        >
+          {children}
+        </Link>
+      );
+    case 'ticket':
+      return (
+        <Link
+          to="/admin/tickets"
+          search={{ id: eventRef.id }}
+          target="_blank"
+          className={className}
+        >
+          {children}
+        </Link>
+      );
+  }
 }

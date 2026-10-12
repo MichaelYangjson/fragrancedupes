@@ -95,6 +95,28 @@ for (const [id, status] of [
       updatedAt: at(3),
     });
 
+// Provider paid_at has second precision and can read earlier than the order.
+await db()
+  .insert(schema.order)
+  .values({
+    id: 'o2',
+    orderNo: 'ORD-2',
+    userId: 'u1',
+    status: 'paid',
+    amount: 2900,
+    currency: 'usd',
+    paymentProvider: 'stripe',
+    checkoutInfo: '{}',
+    createdAt: new Date(at(5).getTime() + 400),
+    paidAt: at(5),
+  });
+
+test('a payment never shows before its order was created', async () => {
+  const { items } = await fetchPage(undefined, 100, 'asc');
+  const keys = items.map((e) => e.key);
+  assert.ok(keys.indexOf('order_created:o2') < keys.indexOf('order_paid:o2'));
+});
+
 async function fetchPage(
   cursor?: string,
   limit = 3,
@@ -123,8 +145,8 @@ test('events from every source merge newest first', async () => {
   const { items } = await fetchPage(undefined, 100);
   const kinds = items.map((e) => e.kind);
   assert.deepEqual(kinds.slice(-4), [
-    'order_paid', // same instant as the grant; ties sort by key
-    'credits_granted',
+    'credits_granted', // same instant as the payment: granted comes after paid
+    'order_paid',
     'order_created',
     'signup',
   ]);

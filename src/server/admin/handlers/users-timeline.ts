@@ -20,6 +20,7 @@ import type { AdminHandlerContext } from '../types';
  *
  * Order: `order=asc` (oldest first, reads as the user's journey) or `desc`
  * (default, newest first). Events sort by (at, key) in that direction.
+ * Ties at the same instant follow KIND_RANK (created → paid → granted …).
  * Paging: `cursor` is the last event's `<ms>~<key>`; each source is read from
  * that time onward and the merge drops anything not strictly past the cursor.
  */
@@ -46,7 +47,7 @@ export interface TimelineEvent {
   /** Plain-data detail; the UI formats it. */
   detail: Record<string, string | number | null>;
   /** Admin page to open for this record, when there is one. */
-  ref?: { type: 'order' | 'ticket'; id: string };
+  ref?: { type: 'order' | 'subscription' | 'credit' | 'ticket'; id: string };
 }
 
 const MAX_LIMIT = 100;
@@ -62,6 +63,29 @@ function parseCursor(raw: string | null): { at: Date; key: string } | null {
 
 const toDate = (v: unknown) => (v instanceof Date ? v : new Date(v as any));
 
+// Same-instant tie-break: the order things happen in one checkout.
+const KIND_RANK: Record<string, number> = {
+  signup: 0,
+  order_created: 1,
+  order_paid: 2,
+  subscription_started: 3,
+  credits_granted: 4,
+  task_created: 5,
+  credits_consumed: 6,
+  task_succeeded: 7,
+  task_failed: 7,
+  order_failed: 8,
+  order_refunded: 8,
+  subscription_canceled: 9,
+  ticket_opened: 10,
+};
+const rankOf = (key: string) => KIND_RANK[key.slice(0, key.indexOf(':'))] ?? 99;
+// Provider timestamps (paid_at, refunded_at) have second precision and can
+// read earlier than the order row; such events are shown no earlier than the
+// order's creation. Sources are read with this much slack around the cursor
+// so an adjusted event is never skipped between pages.
+const SLACK_MS = 1000;
+
 export async function GET({ request }: AdminHandlerContext) {
   try {
     const url = new URL(request.url);
@@ -74,7 +98,13 @@ export async function GET({ request }: AdminHandlerContext) {
     const ascending = url.searchParams.get('order') === 'asc';
     const cursor = parseCursor(url.searchParams.get('cursor'));
     const from = (col: any) =>
-      cursor ? (ascending ? gte : lte)(col, cursor.at) : undefined;
+      cursor
+        ? ascending
+          ? gte(col, new Date(cursor.at.getTime() - SLACK_MS))
+          : lte(col, new Date(cursor.at.getTime() + SLACK_MS))
+        : undefined;
+    const notBefore = (at: unknown, floor: unknown) =>
+      at && floor && toDate(floor) > toDate(at) ? floor : at;
     const by = (col: any) => (ascending ? asc(col) : desc(col));
 
     const [
@@ -122,6 +152,7 @@ export async function GET({ request }: AdminHandlerContext) {
           id: order.id,
           orderNo: order.orderNo,
           at: order.paidAt,
+          createdAt: order.createdAt,
           amount: order.paymentAmount,
           orderAmount: order.amount,
           currency: order.paymentCurrency,
@@ -161,6 +192,7 @@ export async function GET({ request }: AdminHandlerContext) {
           id: order.id,
           orderNo: order.orderNo,
           at: order.refundedAt,
+          createdAt: order.createdAt,
           amount: order.refundAmount,
           currency: order.currency,
         })
@@ -177,6 +209,7 @@ export async function GET({ request }: AdminHandlerContext) {
       db()
         .select({
           id: subscription.id,
+          subscriptionNo: subscription.subscriptionNo,
           at: subscription.createdAt,
           plan: subscription.planName,
           product: subscription.productName,
@@ -193,6 +226,7 @@ export async function GET({ request }: AdminHandlerContext) {
       db()
         .select({
           id: subscription.id,
+          subscriptionNo: subscription.subscriptionNo,
           at: subscription.canceledAt,
           plan: subscription.planName,
           reason: subscription.canceledReason,
@@ -210,6 +244,7 @@ export async function GET({ request }: AdminHandlerContext) {
       db()
         .select({
           id: credit.id,
+          transactionNo: credit.transactionNo,
           at: credit.createdAt,
           type: credit.transactionType,
           scene: credit.transactionScene,
@@ -309,7 +344,7 @@ export async function GET({ request }: AdminHandlerContext) {
       push(
         'order_paid',
         o.id,
-        o.at,
+        notBefore(o.at, o.createdAt),
         {
           orderNo: o.orderNo,
           product: o.product || null,
@@ -331,22 +366,31 @@ export async function GET({ request }: AdminHandlerContext) {
       push(
         'order_refunded',
         o.id,
-        o.at,
+        notBefore(o.at, o.createdAt),
         { orderNo: o.orderNo, amount: o.amount, currency: o.currency },
         { type: 'order', id: o.orderNo }
       );
     for (const s of subsStarted)
-      push('subscription_started', s.id, s.at, {
-        product: s.plan || s.product || null,
-        interval: s.interval,
-        amount: s.amount,
-        currency: s.currency,
-      });
+      push(
+        'subscription_started',
+        s.id,
+        s.at,
+        {
+          product: s.plan || s.product || null,
+          interval: s.interval,
+          amount: s.amount,
+          currency: s.currency,
+        },
+        { type: 'subscription', id: s.subscriptionNo }
+      );
     for (const s of subsCanceled)
-      push('subscription_canceled', s.id, s.at, {
-        product: s.plan || null,
-        reason: s.reason || null,
-      });
+      push(
+        'subscription_canceled',
+        s.id,
+        s.at,
+        { product: s.plan || null, reason: s.reason || null },
+        { type: 'subscription', id: s.subscriptionNo }
+      );
     for (const c of credits)
       push(
         c.type === 'consume' ? 'credits_consumed' : 'credits_granted',
@@ -357,7 +401,8 @@ export async function GET({ request }: AdminHandlerContext) {
           scene: c.scene || null,
           description: c.description || null,
           orderNo: c.orderNo || null,
-        }
+        },
+        { type: 'credit', id: c.transactionNo }
       );
     for (const t of tasksCreated)
       push('task_created', t.id, t.at, {
@@ -389,7 +434,10 @@ export async function GET({ request }: AdminHandlerContext) {
       a: readonly [number, string],
       b: readonly [number, string]
     ) => {
-      const c = a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+      const c =
+        a[0] - b[0] ||
+        rankOf(a[1]) - rankOf(b[1]) ||
+        (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
       return ascending ? c : -c;
     };
     const sortKey = (e: { at: string; key: string }) =>

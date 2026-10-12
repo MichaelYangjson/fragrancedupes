@@ -37,10 +37,11 @@ const TABS = ['all', 'month', 'year'] as const;
 type Tab = (typeof TABS)[number];
 
 function SubscriptionsPage() {
+  const initialSearch = Route.useSearch().search ?? '';
   const [page, setPage] = useState(1);
   const [tab, setTab] = useState<Tab>('all');
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -199,5 +200,9 @@ function SubscriptionsPage() {
 }
 
 export const Route = createFileRoute('/admin/subscriptions')({
+  validateSearch: (search: Record<string, unknown>): { search?: string } =>
+    typeof search.search === 'string' && search.search
+      ? { search: search.search }
+      : {},
   component: SubscriptionsPage,
 });
