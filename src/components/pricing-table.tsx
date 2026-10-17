@@ -8,6 +8,7 @@ import { apiPost } from '@/lib/api-client';
 import { track } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import { Button } from '@/components/ui/button';
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
@@ -73,8 +74,10 @@ export function PricingTable({
         credits: plan.credits,
         credits_valid_days: plan.creditsValidDays,
         payment_provider: plan.paymentProvider || 'stripe',
-        // Land on the order list so the user sees the payment they just made.
+        // Land on the order list so the user sees the payment they just made,
+        // in the language they paid in.
         redirect: '/settings/payments',
+        locale: getLocale(),
       }),
     onSuccess: (data) => {
       if (data?.checkout_url) {

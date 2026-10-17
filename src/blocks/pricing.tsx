@@ -21,6 +21,7 @@ import { useRouter } from '@/core/i18n/navigation';
 import { apiPost } from '@/lib/api-client';
 import { currentPathWithQuery } from '@/lib/redirect';
 import { m } from '@/paraglide/messages.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
 import {
   PaymentProviderModal,
@@ -246,6 +247,7 @@ export function Pricing({ title }: { title?: string } = {}) {
         payment_provider: provider,
         // Land on the order list so the user sees the payment they just made.
         redirect: '/settings/payments',
+        locale: getLocale(),
       }),
     onSuccess: (data) => {
       if (!data?.checkout_url) {

@@ -19,6 +19,11 @@ const publicKeys = [
   'google_client_id',
   'github_auth_enabled',
   'invite_code_required',
+  'credits_enabled',
+  'billing_enabled',
+  'payments_enabled',
+  'apikeys_enabled',
+  'tickets_enabled',
   // Custom URL schemes /auth-callback may hand a session token to.
   'desktop_auth_schemes',
   'select_payment_enabled',

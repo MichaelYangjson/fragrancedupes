@@ -8,6 +8,7 @@ import { apiPost } from '@/lib/api-client';
 import { currentPathWithQuery } from '@/lib/redirect';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
+import { useUserFeatures } from '@/hooks/use-user-features';
 import { ImageUploader } from '@/components/image-uploader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -37,6 +38,7 @@ export function SupportWidget() {
   const [uploading, setUploading] = useState(false);
   const [uploaderKey, setUploaderKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const features = useUserFeatures();
 
   async function submit() {
     if (!title.trim() || !content.trim()) {
@@ -58,6 +60,9 @@ export function SupportWidget() {
       setSubmitting(false);
     }
   }
+
+  // Hidden while tickets are switched off (and until that is known).
+  if (!features.loaded || !features.tickets) return null;
 
   return (
     <>

@@ -13,6 +13,8 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
+import { FeatureGate } from './-feature-gate';
+
 type CreditRow = {
   id: string;
   transactionNo: string;
@@ -205,5 +207,9 @@ function CreditsPage() {
 }
 
 export const Route = createFileRoute('/settings/credits')({
-  component: CreditsPage,
+  component: () => (
+    <FeatureGate feature="credits">
+      <CreditsPage />
+    </FeatureGate>
+  ),
 });

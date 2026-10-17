@@ -79,6 +79,7 @@ src/
 │   ├── config/service.ts        # DB key-value config with 1h cache
 │   ├── ai-tasks/service.ts      # AI task tracking with credit deduction/revocation
 │   ├── notify/service.ts        # Bot notifications (paid orders) + client-safe templates.ts
+│   ├── guest-posts/service.ts   # Paid guest posts: submit → review → pay → publish
 │   └── events/service.ts        # Product events (recordEvent) shown in the admin user timeline
 │
 ├── config/
@@ -147,6 +148,7 @@ API routes are thin server-route wrappers — they check auth, parse params, cal
 - Exception: `payment/service.ts` calls `credits/` and `subscriptions/` because payment success triggers credit granting and subscription creation. This is the ONE allowed cross-module dependency.
 - `ai-tasks/service.ts` calls `credits/` for consumption/revocation. This is the second.
 - `payment/service.ts` also calls `notify/` to push a bot message (Telegram/Feishu/WeCom, configured in the admin Notify tab) after a paid order commits. Channel senders live in `@/core/notify`.
+- `payment/service.ts` calls `guest-posts/` (`planGuestPostFulfillment`, `planGuestPostRefund`) so a paid guest post order publishes its article, and a refund takes it down, in the same atomic write. This is the third.
 - All other modules are fully independent.
 
 ## Key Patterns
@@ -419,6 +421,62 @@ try {
 - Test on the D1 path: `pnpm test:atomic` (SQLite batch),
   `pnpm test:atomic:d1` (real local D1 via wrangler), and
   `ATOMIC_PG_URL=… pnpm test:atomic:pg` (Postgres transaction).
+
+### Guest posts (paid articles)
+
+Off until an admin turns on Settings → Users → Guest Posts. Outside authors
+write at `/settings/guest-posts` and pay to submit; an admin reviews at
+`/admin/guest-posts` and approves (publishes to `/blog`), requests changes
+(the author resubmits free) or rejects, which refunds the order. `/guest-post` is the public pitch page. Packages and prices
+live in `src/config/pricing.ts` (like the main plans): edit the
+`kind: 'guest_post'` entries, or add one in the same shape.
+
+- The article is a `post` row with `type = 'guest'`, kept `draft` until
+  approved; `guest_post` tracks the submission. Its checkout orders carry
+  `order.reference = 'guest_post:<id>'`: settlement reads it to submit the
+  paid draft, and a refund of that order rejects the submission (or takes a
+  published one down) in the same atomic write.
+  The generic posts admin/API refuses `guest` posts.
+- `order.reference` is the generic hook for any product tied to a specific
+  record (`<kind>:<id>`): pass `reference` to `createCheckout()`, then
+  fulfill from `existingOrder.reference` in `settleCheckoutOrder`.
+- Packages are `pricingCatalog` entries with `kind: 'guest_post'` (price and
+  `maxLinks`). They're sold only by `/api/guest-posts/$id/checkout`; the
+  generic checkout refuses them.
+- Rejecting refunds, so it has its own permission (`admin.guest-posts.reject`)
+  that seeds never grant through a wildcard. No admin action marks one paid. Every
+  external link in a guest post renders `rel="sponsored nofollow"` and the
+  page shows a Sponsored label. Keep both: search engines require them for
+  paid links.
+- On the published page, its external links also get
+  `utm_source=<site host>&utm_medium=guest_post` (render time only; links
+  the author already tagged with any `utm_` parameter are left alone).
+- Authors pick the slug (`normalizeSlug`: 3–80 chars of `a-z0-9-`); an empty
+  one comes from the title. `?preview=1` on `/blog/<slug>` shows an unpublished
+  post to its author and to admins only (noindex).
+- Word/link limits are counted by `src/lib/guest-post-rules.ts`, shared by the
+  server and the editor so a submit that would fail never saves.
+- A paid submit or a resubmit calls `notifyGuestPostSubmitted` (bot message,
+  `notify_guest_post_enabled`, on by default). No emails: authors read the
+  review result on their list page. Keep it that way unless the project adds
+  a mail flow for everything.
+
+### User-center feature switches
+
+Optional user pages (credits, billing, payments, API keys, tickets) are
+switched at Settings → Users → User Features. Defaults live in
+`src/config/user-features.ts` (`USER_FEATURES`; API keys off).
+
+- Nav entries and widgets: `useUserFeatures()` from `@/hooks/use-user-features`.
+- Pages: wrap the component in `<FeatureGate feature="...">`
+  (`src/routes/settings/-feature-gate.tsx`); it redirects to `/settings`.
+- API routes that must refuse while off:
+  `await userFeatureEnabled('<name>_enabled')` from `@/server/user-features`.
+- A new switch: add it to `USER_FEATURES`, a field in
+  `modules/config/settings.ts` (`tab: 'user'`), and expose it from
+  `/api/config/public`.
+- Confirmations use `useConfirm()` (`@/hooks/use-confirm`), not
+  `window.confirm`.
 
 ### Product events (admin user timeline)
 

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { userFeatureEnabled } from '@/server/user-features';
 
 import { getAuth } from '@/core/auth';
 import { notifyTicketEvent } from '@/modules/notify/service';
@@ -15,6 +16,9 @@ const VALID_STATUSES: TicketStatus[] = ['open', 'replied', 'closed'];
 
 async function GET({ request }: { request: Request }) {
   try {
+    if (!(await userFeatureEnabled('tickets_enabled'))) {
+      return respErr('Support tickets are disabled');
+    }
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return respErr('Unauthorized');
@@ -43,6 +47,9 @@ async function GET({ request }: { request: Request }) {
 
 async function POST({ request }: { request: Request }) {
   try {
+    if (!(await userFeatureEnabled('tickets_enabled'))) {
+      return respErr('Support tickets are disabled');
+    }
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) return respErr('Unauthorized');

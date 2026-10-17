@@ -42,12 +42,11 @@ export type PaymentTemplateVars = Partial<
 >;
 
 export const PAYMENT_TEMPLATES: Record<NotifyLanguage, string> = {
-  zh: `【{{provider}} 收款成功】
+  zh: `【{{app_name}}】{{provider}} 收款成功
 
 扣费类型：{{charge_type}}
 {{#billing_cycle}}订阅类型：{{billing_cycle}}
 {{/billing_cycle}}套餐：{{plan_name}}
-产品：{{app_name}}
 金额：{{amount}}
 {{#credits}}购买积分：{{credits}}
 {{/credits}}{{#discount_code}}优惠码：{{discount_code}}（原价 {{list_amount}}）
@@ -61,12 +60,11 @@ export const PAYMENT_TEMPLATES: Record<NotifyLanguage, string> = {
 关键词：{{utm_term}}
 {{#admin_url}}
 查看订单：{{admin_url}}{{/admin_url}}`,
-  en: `[{{provider}} payment received]
+  en: `[{{app_name}}] {{provider}} payment received
 
 Charge: {{charge_type}}
 {{#billing_cycle}}Billing: {{billing_cycle}}
 {{/billing_cycle}}Plan: {{plan_name}}
-Product: {{app_name}}
 Amount: {{amount}}
 {{#credits}}Credits: {{credits}}
 {{/credits}}{{#discount_code}}Coupon: {{discount_code}} (list price {{list_amount}})
@@ -102,7 +100,7 @@ export type TicketTemplateVars = Partial<
 >;
 
 export const TICKET_TEMPLATES: Record<NotifyLanguage, string> = {
-  zh: `【{{event}}】
+  zh: `【{{app_name}}】{{event}}
 
 标题：{{title}}
 内容：{{content}}
@@ -112,10 +110,9 @@ export const TICKET_TEMPLATES: Record<NotifyLanguage, string> = {
 注册：{{registered_at}}
 提交：{{created_at}}
 国家地区：{{country}}
-产品：{{app_name}}
 {{#admin_url}}
 查看工单：{{admin_url}}{{/admin_url}}`,
-  en: `[{{event}}]
+  en: `[{{app_name}}] {{event}}
 
 Title: {{title}}
 Content: {{content}}
@@ -125,9 +122,46 @@ User: {{user}}
 Registered: {{registered_at}}
 Submitted: {{created_at}}
 Country: {{country}}
-Product: {{app_name}}
 {{#admin_url}}
 View ticket: {{admin_url}}{{/admin_url}}`,
+};
+
+export const GUEST_POST_TEMPLATES: Record<NotifyLanguage, string> = {
+  zh: `【{{app_name}}】{{event}}
+
+标题：{{title}}
+套餐：{{package}}{{#amount}}（{{amount}}）{{/amount}}
+作者：{{user}}
+注册：{{registered_at}}
+提交：{{submitted_at}}
+国家地区：{{country}}
+{{#preview_url}}
+预览文章：{{preview_url}}{{/preview_url}}
+{{#admin_url}}
+去审核：{{admin_url}}{{/admin_url}}`,
+  en: `[{{app_name}}] {{event}}
+
+Title: {{title}}
+Package: {{package}}{{#amount}} ({{amount}}){{/amount}}
+Author: {{user}}
+Registered: {{registered_at}}
+Submitted: {{submitted_at}}
+Country: {{country}}
+{{#preview_url}}
+Preview: {{preview_url}}{{/preview_url}}
+{{#admin_url}}
+Review: {{admin_url}}{{/admin_url}}`,
+};
+
+export const GUEST_POST_EVENT_LABELS: Record<
+  NotifyLanguage,
+  Record<'submitted' | 'resubmitted', string>
+> = {
+  zh: { submitted: '新投稿待审核', resubmitted: '投稿重新提交' },
+  en: {
+    submitted: 'Guest post awaiting review',
+    resubmitted: 'Guest post resubmitted',
+  },
 };
 
 export function normalizeNotifyLanguage(value?: string): NotifyLanguage {

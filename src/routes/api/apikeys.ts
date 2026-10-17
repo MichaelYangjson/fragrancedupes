@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { userFeatureEnabled } from '@/server/user-features';
 
 import { getAuth } from '@/core/auth';
 import * as apikeys from '@/modules/apikeys/service';
@@ -6,6 +7,8 @@ import { respData, respErr, respOk, respPage } from '@/lib/resp';
 
 async function GET({ request }: { request: Request }) {
   try {
+    if (!(await userFeatureEnabled('apikeys_enabled')))
+      return respErr('API keys are disabled');
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: request.headers });
 
@@ -35,6 +38,8 @@ async function GET({ request }: { request: Request }) {
 
 async function POST({ request }: { request: Request }) {
   try {
+    if (!(await userFeatureEnabled('apikeys_enabled')))
+      return respErr('API keys are disabled');
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: request.headers });
 
@@ -62,6 +67,8 @@ async function POST({ request }: { request: Request }) {
 
 async function DELETE({ request }: { request: Request }) {
   try {
+    if (!(await userFeatureEnabled('apikeys_enabled')))
+      return respErr('API keys are disabled');
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: request.headers });
 

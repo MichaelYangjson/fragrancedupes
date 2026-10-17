@@ -10,6 +10,8 @@ export type BlogCardProps = {
   date?: string;
   authorName?: string;
   authorImage?: string;
+  /** Small label above the title, e.g. "Sponsored". */
+  badge?: string;
 };
 
 export function BlogCard({
@@ -20,6 +22,7 @@ export function BlogCard({
   date,
   authorName,
   authorImage,
+  badge,
 }: BlogCardProps) {
   return (
     <Link
@@ -37,6 +40,11 @@ export function BlogCard({
         />
       )}
       <div className="flex flex-1 flex-col gap-3 p-6">
+        {badge && (
+          <span className="text-muted-foreground border-border w-fit rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase">
+            {badge}
+          </span>
+        )}
         <h3 className="leading-snug font-medium group-hover:underline group-hover:underline-offset-4">
           {title}
         </h3>

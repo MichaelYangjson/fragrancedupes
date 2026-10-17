@@ -32,6 +32,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+import { FeatureGate } from './-feature-gate';
+
 interface ApiKey {
   id: string;
   keyPrefix: string;
@@ -343,5 +345,9 @@ function ApiKeysPage() {
 }
 
 export const Route = createFileRoute('/settings/apikeys')({
-  component: ApiKeysPage,
+  component: () => (
+    <FeatureGate feature="apikeys">
+      <ApiKeysPage />
+    </FeatureGate>
+  ),
 });

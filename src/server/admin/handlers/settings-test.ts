@@ -5,6 +5,7 @@ import {
 } from '@/modules/config/service';
 import { getTestSpec, runTest } from '@/modules/config/settings-test';
 import {
+  sendTestGuestPostNotification,
   sendTestPaymentNotification,
   sendTestTicketNotification,
 } from '@/modules/notify/service';
@@ -44,12 +45,13 @@ export async function POST({ request, actor }: AdminHandlerContext) {
     // Notify tests live in the notify module (config can't import it).
     if (group.startsWith('notify_')) {
       const channel = group.slice('notify_'.length);
-      // The settings group previews both message kinds on every bot.
+      // The settings group previews every message kind on every bot.
       const results =
         channel === 'settings'
           ? [
               ...(await sendTestPaymentNotification(configs)),
               ...(await sendTestTicketNotification(configs)),
+              ...(await sendTestGuestPostNotification(configs)),
             ]
           : await sendTestPaymentNotification(configs, channel as any);
       const failed = results.filter((r) => !r.success);

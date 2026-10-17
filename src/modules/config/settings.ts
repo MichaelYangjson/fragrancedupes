@@ -16,6 +16,7 @@ import {
   SIDEBAR_VARIANTS,
   THEMES,
 } from '@/config/appearance';
+import { USER_FEATURES } from '@/config/user-features';
 
 export interface Setting {
   name: string;
@@ -44,6 +45,7 @@ export interface SettingTab {
 export function getSettingTabs(): SettingTab[] {
   return [
     { name: 'general', title: 'General' },
+    { name: 'user', title: 'Users' },
     { name: 'auth', title: 'Auth' },
     { name: 'payment', title: 'Payment' },
     { name: 'email', title: 'Email' },
@@ -72,17 +74,31 @@ export function getSettingGroups(): SettingGroup[] {
       description: 'Theme color, font, font size and sidebar layout',
       tab: 'general',
     },
-    {
-      name: 'user_role',
-      title: 'User Roles',
-      description: 'Default role for new users',
-      tab: 'general',
-    },
+
+    // Users
     {
       name: 'credit',
       title: 'Credits',
       description: 'Initial credits for new users',
-      tab: 'general',
+      tab: 'user',
+    },
+    {
+      name: 'user_role',
+      title: 'User Roles',
+      description: 'Default role for new users',
+      tab: 'user',
+    },
+    {
+      name: 'user_features',
+      title: 'User Features',
+      description: 'Optional pages in the user center',
+      tab: 'user',
+    },
+    {
+      name: 'guest_post',
+      title: 'Guest Posts',
+      description: 'Paid articles from outside authors',
+      tab: 'user',
     },
 
     // Auth
@@ -369,13 +385,72 @@ export function getSettings(): Setting[] {
       tab: 'general',
     },
 
-    // ─── General / User Roles ────────────────────────────────────────
+    // ─── Users / User features ───────────────────────────────────────
+    {
+      name: 'credits_enabled',
+      title: 'Credits',
+      type: 'switch',
+      group: 'user_features',
+      tab: 'user',
+      defaultValue: String(USER_FEATURES.credits_enabled),
+    },
+    {
+      name: 'billing_enabled',
+      title: 'Billing',
+      type: 'switch',
+      group: 'user_features',
+      tab: 'user',
+      defaultValue: String(USER_FEATURES.billing_enabled),
+    },
+    {
+      name: 'payments_enabled',
+      title: 'Payments',
+      type: 'switch',
+      group: 'user_features',
+      tab: 'user',
+      defaultValue: String(USER_FEATURES.payments_enabled),
+    },
+    {
+      name: 'apikeys_enabled',
+      title: 'API keys',
+      type: 'switch',
+      group: 'user_features',
+      tab: 'user',
+      defaultValue: String(USER_FEATURES.apikeys_enabled),
+    },
+    {
+      name: 'tickets_enabled',
+      title: 'Support tickets',
+      type: 'switch',
+      group: 'user_features',
+      tab: 'user',
+      defaultValue: String(USER_FEATURES.tickets_enabled),
+    },
+
+    // ─── Users / Guest posts ─────────────────────────────────────────
+    {
+      name: 'guest_post_enabled',
+      title: 'Accept guest posts',
+      type: 'switch',
+      group: 'guest_post',
+      tab: 'user',
+    },
+    {
+      name: 'guest_post_min_words',
+      title: 'Minimum words',
+      type: 'number',
+      placeholder: '300',
+      group: 'guest_post',
+      tab: 'user',
+    },
+
+    // ─── Users / User Roles ──────────────────────────────────────────
     {
       name: 'initial_role_enabled',
       title: 'Auto-assign role for new users',
       type: 'switch',
       group: 'user_role',
-      tab: 'general',
+      tab: 'user',
     },
     {
       name: 'initial_role_name',
@@ -383,16 +458,16 @@ export function getSettings(): Setting[] {
       type: 'text',
       placeholder: 'viewer',
       group: 'user_role',
-      tab: 'general',
+      tab: 'user',
     },
 
-    // ─── General / Credits ───────────────────────────────────────────
+    // ─── Users / Credits ─────────────────────────────────────────────
     {
       name: 'initial_credits_enabled',
       title: 'Grant credits on signup',
       type: 'switch',
       group: 'credit',
-      tab: 'general',
+      tab: 'user',
     },
     {
       name: 'initial_credits_amount',
@@ -400,7 +475,7 @@ export function getSettings(): Setting[] {
       type: 'number',
       placeholder: '100',
       group: 'credit',
-      tab: 'general',
+      tab: 'user',
     },
     {
       name: 'initial_credits_valid_days',
@@ -408,7 +483,7 @@ export function getSettings(): Setting[] {
       type: 'number',
       placeholder: '365',
       group: 'credit',
-      tab: 'general',
+      tab: 'user',
     },
     {
       name: 'initial_credits_description',
@@ -416,7 +491,7 @@ export function getSettings(): Setting[] {
       type: 'text',
       placeholder: 'Welcome bonus',
       group: 'credit',
-      tab: 'general',
+      tab: 'user',
     },
 
     // ─── Auth / Email ────────────────────────────────────────────────
@@ -1063,6 +1138,15 @@ export function getSettings(): Setting[] {
       group: 'notify_settings',
       tab: 'notify',
       defaultValue: 'false',
+    },
+    {
+      name: 'notify_guest_post_enabled',
+      title: 'Guest posts',
+      type: 'switch',
+      group: 'notify_settings',
+      tab: 'notify',
+      // On by default: a new submission is money waiting for review.
+      defaultValue: 'true',
     },
     {
       name: 'notify_language',

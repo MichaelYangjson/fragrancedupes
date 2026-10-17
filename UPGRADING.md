@@ -46,6 +46,88 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-10-17: Guest posts (off by default)
+
+Outside authors can submit paid articles: they write at
+`/settings/guest-posts` and pay to submit, an admin reviews at
+`/admin/guest-posts`, and an approved article is published to the blog with
+a Sponsored label and `rel="sponsored nofollow"` links. Rejecting refunds the
+author in full; a refund from the Payments page has the same effect.
+`/guest-post` explains it publicly. It stays off until an admin turns on
+Settings → Users → Guest Posts → Accept guest posts.
+
+A paid submission or a free resubmission sends a bot message through the
+admin Notify settings (on by default; switch Notify → Guest posts off
+to stop it). No emails are sent: authors follow the review result at
+`/settings/guest-posts`. Admins can also take a published post down and
+later republish it or send it back for changes.
+
+### Action required
+
+- [ ] **Schema**: one new table, `guest_post`, and one new nullable column,
+      `order.reference` (what an order buys beyond its product, e.g.
+      `guest_post:<id>`). Port both into `schema.ts` from the template for
+      your dialect and apply them (steps 3–4).
+- [ ] **Permissions**: run step 5 to register `admin.guest-posts.read`,
+      `admin.guest-posts.review` and `admin.guest-posts.reject`. New seeds give
+      read/review to `admin` and `editor`; reject refunds money, so only
+      `super_admin` (`*`) has it until you grant it explicitly. Existing roles
+      need them granted by hand.
+- [ ] **Pricing**: `src/config/pricing.ts` gains two guest post packages
+      (`kind: 'guest_post'`). Adjust their prices or remove them. If you use
+      Creem, map them in `creem_product_ids_mapping`.
+- [ ] **Merge pairs**: `modules/payment/service.ts` now calls
+      `modules/guest-posts/service.ts`; take both together. The generic
+      checkout's price logic moved to `src/server/payment/charge.ts`.
+- [ ] **Blog**: `/blog/<slug>` now serves only `article` and `guest` posts.
+      A published `page` or `log` post is no longer reachable there.
+- [ ] **Bot notifications**: payment, ticket and guest post messages now start
+      with the site name (`【<App Name>】Stripe 收款成功`) instead of a
+      `产品：/Product:` line. Webhook `data.app_name` is unchanged; update any
+      automation that matched the old message text.
+- [ ] **Customized posts admin**: `/api/admin/posts` hides and refuses
+      `guest` posts; keep that check if you merge it by hand.
+- [ ] **Custom checkout callers**: `/api/payment/checkout` (and the guest
+      post checkout) now take an optional `locale` and send the buyer back to
+      that locale's success/cancel page. Pass `getLocale()` if you call them
+      from your own UI; without it the buyer lands on the default locale.
+
+---
+
+## 2026-10-17: Users settings tab; user-center pages can be switched off
+
+Admin Settings has a new **Users** tab after General. Signup credits, default
+role and a new **User Features** group moved there, as did the Guest Posts
+settings (the Guest Posts tab is gone). User Features switches the optional
+user-center pages, defined in `src/config/user-features.ts`. A page that is
+off disappears from the sidebar and the overview, and opening it sends the
+user to the overview:
+
+- **Credits** (`credits_enabled`), **Billing** (`billing_enabled`) and
+  **Payments** (`payments_enabled`), on by default. Their read-only APIs keep
+  working (the balance is shown elsewhere too). With Billing off, users
+  can't cancel a subscription themselves.
+- **API keys** (`apikeys_enabled`), **off** by default. `/api/apikeys` also
+  refuses to list, create or delete keys while it is off. Existing keys stay
+  in the database.
+- **Support tickets** (`tickets_enabled`), on by default. While off, the
+  floating support button disappears too and the user `/api/tickets` routes
+  refuse. Admins still see existing tickets.
+
+### Action required
+
+- [ ] **Projects whose users use API keys**: turn the API keys switch on, or
+      users lose the page after the upgrade.
+- [ ] **Your own routes that call `validate()` from
+      `@/modules/apikeys/service`**: it doesn't check the switch. If keys
+      should stop working while it is off, add
+      `if (!(await userFeatureEnabled('apikeys_enabled')))` from
+      `@/server/user-features` to that route.
+
+No schema or permission changes.
+
+---
+
 ## 2026-10-17: Per-project session cookies in dev
 
 Browsers share cookies across ports, so several projects running `pnpm dev`

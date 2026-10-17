@@ -24,7 +24,14 @@ import {
   calculateCreditExpirationTime,
   planDeductForRefund,
 } from '@/modules/credits/service';
-import { notifyPaymentSuccess } from '@/modules/notify/service';
+import {
+  planGuestPostFulfillment,
+  planGuestPostRefund,
+} from '@/modules/guest-posts/service';
+import {
+  notifyGuestPostSubmitted,
+  notifyPaymentSuccess,
+} from '@/modules/notify/service';
 import {
   findByProviderSubscriptionId,
   findBySubscriptionNo,
@@ -147,6 +154,8 @@ export async function createCheckout(params: {
   planName?: string;
   credits?: number;
   creditsValidDays?: number;
+  /** What the order buys beyond productId, `<kind>:<id>` (order.reference). */
+  reference?: string;
 }): Promise<CheckoutSession> {
   const {
     userId,
@@ -219,6 +228,7 @@ export async function createCheckout(params: {
       checkoutResult: JSON.stringify(session.checkoutResult),
       checkoutUrl: session.checkoutInfo.checkoutUrl,
       description: paymentOrder.description || '',
+      reference: params.reference || null,
     });
 
   return session;
@@ -432,6 +442,9 @@ export async function settleCheckoutOrder(
       status: 'active',
     };
 
+    // Guest post orders submit their draft for review in the same write.
+    const guestPost = planGuestPostFulfillment(existingOrder);
+
     let claimed = false;
     try {
       await atomic((q) => [
@@ -453,6 +466,8 @@ export async function settleCheckoutOrder(
         // 2. Subscription, 3. credits.
         newSub && q.insert(subscription).values(newSub),
         newCredit && q.insert(credit).values(newCredit),
+        // 4. Guest post: the paid draft enters review.
+        ...(guestPost ? guestPost.steps(q) : []),
       ]);
       claimed = true;
     } catch (error) {
@@ -462,7 +477,10 @@ export async function settleCheckoutOrder(
 
     // Outside the transaction: only announce orders that actually committed,
     // and only from the request that claimed them.
-    if (claimed) await notifyPaymentSuccess(existingOrder.orderNo);
+    if (claimed) {
+      await notifyPaymentSuccess(existingOrder.orderNo);
+      if (guestPost) await notifyGuestPostSubmitted(guestPost.guestPostId);
+    }
   } else if (
     session.paymentStatus === PaymentStatus.FAILED ||
     session.paymentStatus === PaymentStatus.CANCELED
@@ -829,6 +847,8 @@ export async function refundOrder(params: {
         message: 'Order refund claim lost',
       }),
       ...deduction.steps(q),
+      // A refunded guest post order rejects (or takes down) its submission.
+      ...planGuestPostRefund(existingOrder.orderNo)(q),
       q
         .update(order)
         .set({

@@ -4,12 +4,22 @@ import { createFileRoute } from '@tanstack/react-router';
 import { ExternalLink } from 'lucide-react';
 
 import { tDynamic } from '@/core/i18n/dynamic';
+import { Link } from '@/core/i18n/navigation';
 import { apiGet, type PageResult } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { DataTable, type Column } from '@/components/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+import { FeatureGate } from './-feature-gate';
 
 type Order = {
   id: string;
@@ -24,12 +34,42 @@ type Order = {
   invoiceUrl?: string | null;
   paidAt?: string | null;
   createdAt: string;
+  /** Set when the order paid for a guest post. */
+  guestPost?: { id: string; title: string } | null;
 };
+
+/** "Product · Plan", or one of them when they're the same / missing. */
+function productLabel(o: Order) {
+  if (o.guestPost) {
+    return `${m['guest_posts.title']()} · ${o.planName || ''}`.trim();
+  }
+  if (o.productName && o.planName && o.planName !== o.productName) {
+    return `${o.productName} · ${o.planName}`;
+  }
+  return o.planName || o.productName || '—';
+}
 
 const TABS = ['all', 'one-time', 'subscription', 'renew'] as const;
 type Tab = (typeof TABS)[number];
 
 const PAGE_SIZE = 20;
+
+// Order statuses a buyer filters by (refunding is a brief in-between state).
+const FILTER_STATUSES = ['paid', 'created', 'refunded', 'failed'];
+const STATUS_LABELS = [
+  'paid',
+  'created',
+  'pending',
+  'refunding',
+  'refunded',
+  'failed',
+];
+
+function statusLabel(status: string) {
+  return STATUS_LABELS.includes(status)
+    ? tDynamic(`settings.payments.status_${status}`)
+    : status;
+}
 
 function formatAmount(amount: number, currency: string) {
   const normalized = (currency || 'usd').toUpperCase();
@@ -53,6 +93,7 @@ function PaymentsPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [status, setStatus] = useState('all');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -61,10 +102,10 @@ function PaymentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [tab, debouncedSearch]);
+  }, [tab, debouncedSearch, status]);
 
   const query = useQuery({
-    queryKey: ['user-payments', page, tab, debouncedSearch],
+    queryKey: ['user-payments', page, tab, debouncedSearch, status],
     queryFn: () => {
       const params = new URLSearchParams({
         page: String(page),
@@ -72,6 +113,7 @@ function PaymentsPage() {
       });
       if (tab !== 'all') params.set('paymentType', tab);
       if (debouncedSearch) params.set('search', debouncedSearch);
+      if (status !== 'all') params.set('status', status);
       return apiGet<PageResult<Order>>(`/api/user/orders?${params}`);
     },
     placeholderData: keepPreviousData,
@@ -86,7 +128,19 @@ function PaymentsPage() {
     },
     {
       header: m['settings.payments.product'](),
-      cell: (o) => <span>{o.planName || o.productName || '—'}</span>,
+      cell: (o) => (
+        <div className="min-w-0">
+          <span>{productLabel(o)}</span>
+          {o.guestPost && (
+            <Link
+              href={`/settings/guest-posts/${o.guestPost.id}`}
+              className="text-muted-foreground hover:text-foreground block max-w-[240px] truncate text-xs hover:underline"
+            >
+              {o.guestPost.title || '—'}
+            </Link>
+          )}
+        </div>
+      ),
     },
     {
       header: m['settings.payments.amount'](),
@@ -98,11 +152,17 @@ function PaymentsPage() {
     },
     {
       header: m['settings.payments.status'](),
-      cell: (o) => <Badge variant={statusVariant(o.status)}>{o.status}</Badge>,
+      cell: (o) => (
+        <Badge variant={statusVariant(o.status)}>{statusLabel(o.status)}</Badge>
+      ),
     },
     {
       header: m['settings.payments.type'](),
-      cell: (o) => o.paymentType || '—',
+      // Same labels as the tabs (one-time / subscription / renew).
+      cell: (o) =>
+        o.paymentType && (TABS as readonly string[]).includes(o.paymentType)
+          ? tDynamic(`settings.payments.tab_${o.paymentType.replace('-', '_')}`)
+          : o.paymentType || '—',
     },
     {
       header: m['settings.payments.provider'](),
@@ -175,6 +235,26 @@ function PaymentsPage() {
             emptyText={m['settings.payments.no_payments']()}
             search={search}
             onSearchChange={setSearch}
+            toolbar={
+              <Select
+                value={status}
+                onValueChange={(value) => setStatus(value || 'all')}
+              >
+                <SelectTrigger className="h-9 w-[140px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {m['settings.payments.status_all']()}
+                  </SelectItem>
+                  {FILTER_STATUSES.map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {statusLabel(st)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            }
             onRefresh={() => query.refetch()}
             loading={query.isFetching || query.isPending}
           />
@@ -185,5 +265,9 @@ function PaymentsPage() {
 }
 
 export const Route = createFileRoute('/settings/payments')({
-  component: PaymentsPage,
+  component: () => (
+    <FeatureGate feature="payments">
+      <PaymentsPage />
+    </FeatureGate>
+  ),
 });

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { userFeatureEnabled } from '@/server/user-features';
 
 import { getAuth } from '@/core/auth';
 import { notifyTicketEvent } from '@/modules/notify/service';
@@ -12,6 +13,9 @@ import {
 import { respData, respErr, respOk } from '@/lib/resp';
 
 async function getOwnedTicket(request: Request, id: string) {
+  if (!(await userFeatureEnabled('tickets_enabled'))) {
+    throw new Error('Support tickets are disabled');
+  }
   const auth = getAuth();
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) throw new Error('Unauthorized');

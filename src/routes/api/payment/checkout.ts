@@ -1,10 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { resolveCharge } from '@/server/payment/charge';
 
 import { getAuth } from '@/core/auth';
 import { getPricingProduct } from '@/config/pricing';
 import { getAllConfigs } from '@/modules/config/service';
 import { createCheckout } from '@/modules/payment/service';
-import { hasPermission } from '@/modules/rbac/service';
+import { localizedPath } from '@/lib/locale-path';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { respData, respErr } from '@/lib/resp';
 
@@ -23,8 +24,6 @@ function safeSameOriginPath(
     return fallbackPath;
   }
 }
-
-const CNY_ONLY_PROVIDERS = new Set(['alipay', 'wechat']);
 
 async function POST({ request }: { request: Request }) {
   const limited = enforceMinIntervalRateLimit(request, {
@@ -50,7 +49,7 @@ async function POST({ request }: { request: Request }) {
     if (userLimited) return userLimited;
 
     const body = await request.json().catch(() => ({}));
-    const { product_id, payment_provider, redirect } = body;
+    const { product_id, payment_provider, redirect, locale } = body;
 
     if (!product_id || typeof product_id !== 'string') {
       return respErr('Missing product_id');
@@ -62,37 +61,23 @@ async function POST({ request }: { request: Request }) {
     if (!product) {
       return respErr('Unknown product');
     }
-
-    // Optional per-provider "test amount" override (admin-configured).
-    // Only the charged amount is overridden — credits granted and order
-    // amount stored both come from the authoritative catalog. It applies to
-    // admins only: the buyer picks the provider, so a test amount left in
-    // place would otherwise sell every product for a cent.
-    const configs = await getAllConfigs();
-    const providerKey = payment_provider || configs.default_payment_provider;
-    const testAmountRaw = providerKey
-      ? configs[`${providerKey}_test_amount`]
-      : undefined;
-    const testAmount =
-      testAmountRaw && (await hasPermission(session.user.id, 'admin.access'))
-        ? parseInt(testAmountRaw)
-        : 0;
-
-    // Alipay and WeChat Pay charge CNY only: use the product's CNY price, never
-    // its USD number reinterpreted as yuan.
-    let basePrice = product.priceInCents;
-    let currency = product.currency;
-    if (
-      CNY_ONLY_PROVIDERS.has(providerKey) &&
-      currency.toLowerCase() !== 'cny'
-    ) {
-      if (!product.cnyPriceInCents || product.cnyPriceInCents <= 0) {
-        return respErr(`This product is not available via ${providerKey}`);
-      }
-      basePrice = product.cnyPriceInCents;
-      currency = 'cny';
+    // Guest post packages are bought against an approved submission only.
+    if (product.kind === 'guest_post') {
+      return respErr('Unknown product');
     }
-    const chargeAmount = testAmount > 0 ? testAmount : basePrice;
+
+    // Catalog price for the chosen provider (CNY providers, admin test
+    // amounts): see resolveCharge.
+    const configs = await getAllConfigs();
+    const charge = await resolveCharge({
+      product,
+      paymentProvider: payment_provider,
+      userId: session.user.id,
+      configs,
+    });
+    if ('error' in charge) return respErr(charge.error);
+    const chargeAmount = charge.amount;
+    const currency = charge.currency;
 
     // Build success/cancel URLs — only accept same-origin redirects.
     const baseUrl = configs.app_url || 'http://localhost:3000';
@@ -105,9 +90,10 @@ async function POST({ request }: { request: Request }) {
     // to a path on this site. The old detour through /auth-callback exists to
     // hand a session token to a desktop client — a browser coming back from
     // checkout is already signed in, and that page isn't part of this app.
-    const finalRedirect = `${baseUrl}${safeRedirectPath}`;
+    // Back in the buyer's language (the API URL has no locale prefix).
+    const finalRedirect = `${baseUrl}${localizedPath(safeRedirectPath, locale)}`;
     const successUrl = `${baseUrl}/api/payment/callback?redirect=${encodeURIComponent(finalRedirect)}`;
-    const cancelUrl = `${baseUrl}/pricing`;
+    const cancelUrl = `${baseUrl}${localizedPath('/pricing', locale)}`;
 
     const checkout = await createCheckout({
       userId: session.user.id,

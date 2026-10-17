@@ -31,7 +31,16 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+
+import { FeatureGate } from './-feature-gate';
 
 type TicketStatus = 'open' | 'replied' | 'closed';
 
@@ -100,6 +109,7 @@ function TicketsPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [status, setStatus] = useState<TicketStatus | 'all'>('all');
 
   // Create dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -126,16 +136,17 @@ function TicketsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch]);
+  }, [debouncedSearch, status]);
 
   const listQuery = useQuery({
-    queryKey: ['user-tickets', page, debouncedSearch],
+    queryKey: ['user-tickets', page, debouncedSearch, status],
     queryFn: () => {
       const params = new URLSearchParams({
         page: String(page),
         pageSize: String(PAGE_SIZE),
       });
       if (debouncedSearch) params.set('keyword', debouncedSearch);
+      if (status !== 'all') params.set('status', status);
       return apiGet<PageResult<TicketRow>>(`/api/tickets?${params}`);
     },
     placeholderData: keepPreviousData,
@@ -306,6 +317,28 @@ function TicketsPage() {
             emptyText={m['settings.tickets.empty']()}
             search={search}
             onSearchChange={setSearch}
+            toolbar={
+              <Select
+                value={status}
+                onValueChange={(value) =>
+                  setStatus((value as TicketStatus) || 'all')
+                }
+              >
+                <SelectTrigger className="h-9 w-[130px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {m['settings.tickets.status_all']()}
+                  </SelectItem>
+                  {(['open', 'replied', 'closed'] as const).map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {tDynamic(`settings.tickets.status_${st}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            }
             onRefresh={() => listQuery.refetch()}
             loading={listQuery.isFetching || listQuery.isPending}
           />
@@ -486,5 +519,9 @@ function TicketsPage() {
 }
 
 export const Route = createFileRoute('/settings/tickets')({
-  component: TicketsPage,
+  component: () => (
+    <FeatureGate feature="tickets">
+      <TicketsPage />
+    </FeatureGate>
+  ),
 });

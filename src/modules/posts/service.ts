@@ -1,4 +1,14 @@
-import { and, count, desc, eq, like, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  like,
+  notInArray,
+  or,
+  type SQL,
+} from 'drizzle-orm';
 
 import { db } from '@/core/db';
 import { post } from '@/config/db/schema';
@@ -8,7 +18,12 @@ export enum PostType {
   ARTICLE = 'article',
   PAGE = 'page',
   LOG = 'log',
+  /** Paid guest post (src/modules/guest-posts); managed there, not here. */
+  GUEST = 'guest',
 }
+
+/** Types the public blog shows at /blog/<slug>. */
+const BLOG_TYPES = [PostType.ARTICLE, PostType.GUEST];
 
 export enum PostStatus {
   PUBLISHED = 'published',
@@ -30,20 +45,31 @@ export type PublishedArticleItem = Pick<
   | 'authorName'
   | 'authorImage'
   | 'createdAt'
+  | 'type'
 >;
 
 export async function list(params: {
   type?: string;
+  excludeTypes?: string[];
   status?: string;
   search?: string;
   page?: number;
   pageSize?: number;
 }) {
-  const { type, status, search, page = 1, pageSize = 10 } = params;
+  const {
+    type,
+    excludeTypes,
+    status,
+    search,
+    page = 1,
+    pageSize = 10,
+  } = params;
   const offset = (page - 1) * pageSize;
 
   const conditions: SQL[] = [];
   if (type) conditions.push(eq(post.type, type));
+  if (excludeTypes?.length)
+    conditions.push(notInArray(post.type, excludeTypes));
   if (status) conditions.push(eq(post.status, status));
   if (search) {
     conditions.push(
@@ -95,13 +121,11 @@ export async function listPublishedArticles(
       authorName: post.authorName,
       authorImage: post.authorImage,
       createdAt: post.createdAt,
+      type: post.type,
     })
     .from(post)
     .where(
-      and(
-        eq(post.type, PostType.ARTICLE),
-        eq(post.status, PostStatus.PUBLISHED)
-      )
+      and(inArray(post.type, BLOG_TYPES), eq(post.status, PostStatus.PUBLISHED))
     )
     .orderBy(desc(post.createdAt))
     .limit(limit);
@@ -116,6 +140,8 @@ export async function findPublishedBySlug(
     .where(
       and(
         eq(post.slug, slug.toLowerCase()),
+        // Pages and update logs aren't blog posts.
+        inArray(post.type, BLOG_TYPES),
         eq(post.status, PostStatus.PUBLISHED)
       )
     )

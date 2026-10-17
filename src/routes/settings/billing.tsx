@@ -33,6 +33,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+import { FeatureGate } from './-feature-gate';
+
 type Subscription = {
   id: string;
   subscriptionNo: string;
@@ -110,7 +112,8 @@ function BillingPage() {
     queryFn: () =>
       apiGet<Subscription | null>('/api/user/subscriptions/current'),
   });
-  const current = currentQuery.data ?? null;
+  // No subscription comes back as `[]` (respData's null fallback).
+  const current = currentQuery.data?.status ? currentQuery.data : null;
   const currentLoaded = !currentQuery.isPending;
 
   const listQuery = useQuery({
@@ -478,5 +481,9 @@ function DetailRow({
 }
 
 export const Route = createFileRoute('/settings/billing')({
-  component: BillingPage,
+  component: () => (
+    <FeatureGate feature="billing">
+      <BillingPage />
+    </FeatureGate>
+  ),
 });

@@ -13,6 +13,7 @@ import {
 } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/time';
 import { m } from '@/paraglide/messages.js';
+import { useConfirm } from '@/hooks/use-confirm';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -96,6 +97,7 @@ function keyState(k: AgentKey): 'active' | 'expired' | 'revoked' {
 export function AgentAccounts({ onConnect }: { onConnect?: () => void }) {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: AGENTS_KEY });
+  const { confirm, dialog } = useConfirm();
 
   const agentsQuery = useQuery({
     queryKey: AGENTS_KEY,
@@ -199,6 +201,7 @@ export function AgentAccounts({ onConnect }: { onConnect?: () => void }) {
 
   return (
     <Card>
+      {dialog}
       <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
         <div className="min-w-0 flex-1 space-y-1.5">
           <CardTitle className="text-base">
@@ -531,11 +534,15 @@ export function AgentAccounts({ onConnect }: { onConnect?: () => void }) {
                             variant="ghost"
                             size="sm"
                             disabled={revokeMutation.isPending}
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                window.confirm(
-                                  m['admin.agent.revoke_warning']()
-                                )
+                                await confirm({
+                                  title: m['admin.agent.revoke'](),
+                                  description:
+                                    m['admin.agent.revoke_warning'](),
+                                  confirmLabel: m['admin.agent.revoke'](),
+                                  destructive: true,
+                                })
                               )
                                 revokeMutation.mutate(k.id);
                             }}
