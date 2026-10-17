@@ -1,4 +1,4 @@
-# ShipAny Next — Agent Instructions
+# ShipAny TanStack — Agent Instructions
 
 This is a **headless SaaS engine** — pre-wired business logic (payments, credits, subscriptions, auth, RBAC) with minimal UI. Users build their product pages on top of it.
 
@@ -79,7 +79,7 @@ src/
 │   ├── config/service.ts        # DB key-value config with 1h cache
 │   ├── ai-tasks/service.ts      # AI task tracking with credit deduction/revocation
 │   ├── notify/service.ts        # Bot notifications (paid orders) + client-safe templates.ts
-│   ├── guest-posts/service.ts   # Paid guest posts: submit → review → pay → publish
+│   ├── guest-posts/service.ts   # Paid guest posts: pay → review → publish (refund on reject)
 │   └── events/service.ts        # Product events (recordEvent) shown in the admin user timeline
 │
 ├── config/

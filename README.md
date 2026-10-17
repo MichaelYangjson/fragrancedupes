@@ -1,6 +1,8 @@
-# ShipAny Next
+# ShipAny TanStack
 
-A headless SaaS engine for building AI-powered products with Claude Code. Pre-wired business logic (payments, credits, subscriptions, auth, RBAC, i18n, CMS) with minimal UI — you build your product pages on top.
+A headless SaaS engine for building AI-powered products with Claude Code, on
+TanStack Start. Pre-wired business logic (payments, credits, subscriptions,
+auth, RBAC, i18n, CMS) with minimal UI — you build your product pages on top.
 
 ## Quick Start
 
@@ -12,35 +14,35 @@ pnpm rbac:init --admin-email=admin@example.com --admin-password=your-password
 pnpm dev
 ```
 
+Open `http://localhost:3000`, sign in with the admin account, and configure
+payments, login providers, email, storage and AI at `/admin/settings`.
+
 > Local env lives in `.env.development` (gitignored). It is loaded by both Vite
-> (`vite dev`) and the `db:*` scripts. Only `VITE_APP_URL`, `VITE_APP_NAME`,
+> and the `db:*` scripts. Only `VITE_APP_URL`, `VITE_APP_NAME`,
 > `DATABASE_PROVIDER`, `DATABASE_URL`, and `AUTH_SECRET` are required to boot.
 
 ## Features
 
-- **Auth** — Email/password + Google/GitHub OAuth via better-auth
-- **Payment** — Stripe, PayPal, Alipay, WeChat Pay (checkout, subscriptions, webhooks)
-- **Credits** — FIFO consumption, expiration, auto-grant on signup
-- **RBAC** — Roles, permissions, wildcard matching, admin panel management
-- **API Keys** — CRUD + validation
-- **Invite Codes** — Trial activation, batch generation, usage tracking
-- **CMS** — Categories and posts with full CRUD
-- **Image Upload** — Drop / paste / click uploader; uses S3/R2 if configured, falls back to inline base64 (size-capped) stored in DB
-- **i18n** — English + Chinese via Paraglide JS (compiled messages, dot-keyed JSON), locale-aware routing
-- **Admin Panel** — Full-featured admin with grouped sidebar navigation:
-  - **RBAC** — Users (role assignment), Roles (permission management), Permissions
-  - **Content** — Categories, Posts (with status tabs, category selector)
-  - **Billing** — Payments, Subscriptions, Credits (with type/status tabs)
-  - **Settings** — Collapsible config groups (General, Auth, Payment, Email, Storage, AI)
-  - System switcher dropdown (Admin / Dashboard / Landing)
-- **Dashboard** — Client-side rendered with shadcn sidebar
-- **MDX Pages** — Privacy policy, terms of service (content in `src/content/pages/`), extensible via skill
-- **Database** — SQLite (dev) / PostgreSQL / MySQL via Drizzle ORM
+- **Auth** — Email/password, Google/GitHub OAuth and Google One Tap via better-auth
+- **Payment** — Stripe, Creem, PayPal, Alipay, WeChat Pay: checkout, subscriptions, webhooks, refunds, coupons. Every grant is atomic and idempotent
+- **Credits** — FIFO consumption, expiration, auto-grant on signup, refunds
+- **Guest posts** — Paid articles: authors pay to submit, admins approve, request changes or reject with a refund; published with sponsored links
+- **Support tickets** — User tickets with a floating support button and an admin inbox
+- **AI** — Replicate, Gemini, Fal, Kie providers with task tracking and credit deduction
+- **RBAC** — Roles, permissions, wildcard matching, admin management
+- **Agent API** — Scoped admin tokens, an MCP server and an audit log, so agents can run the back office
+- **API keys & invite codes** — Key CRUD + validation; trial invite codes with batch generation
+- **CMS & blog** — Categories and posts, Markdown blog, MDX static pages
+- **Bot notifications** — Telegram / Feishu / WeCom messages for payments, tickets and guest posts
+- **i18n** — English + Chinese via Paraglide JS, locale-aware routing (`/zh` prefix)
+- **Appearance** — Optional admin-controlled color themes, font, size, sidebar layout and light/dark
+- **Database** — SQLite, PostgreSQL, MySQL, Turso and Cloudflare D1 via Drizzle ORM
+- **Deploy anywhere** — Node server, or Cloudflare Workers with D1 or Postgres via Hyperdrive
 - **All code self-contained** — no external packages for business logic
 
 ## Tech Stack
 
-- TanStack Start (RC, Vite 8 + nitro, React 19, TypeScript)
+- TanStack Start (Vite 8 + nitro, React 19, TypeScript)
 - TanStack Query, Form, and Table for data, forms, and tables
 - shadcn/ui v4 (Base Nova style, Tailwind CSS 4)
 - better-auth + Drizzle ORM
@@ -50,63 +52,80 @@ pnpm dev
 
 ```
 src/
-├── core/           # Infrastructure (db, auth, payment, email, storage, ai, i18n)
-├── modules/        # Business logic (payment, credits, subscriptions, apikeys, rbac, posts, taxonomy)
-├── config/         # Environment, DB schema, locale names
+├── core/           # Infrastructure (db, auth, payment, email, storage, ai, notify, i18n)
+├── modules/        # Business logic (payment, credits, subscriptions, guest-posts, apikeys, rbac, ...)
+├── config/         # Env, DB schema templates, pricing catalog, feature defaults
 ├── routes/         # File-based routes (locale-free paths; /zh prefix via router rewrite)
-│   ├── *.tsx       # Pages (landing, auth, settings, admin, legal)
+│   ├── settings/   # User center
+│   ├── admin/      # Admin panel
 │   └── api/        # Server routes (REST endpoints)
-├── content/pages/  # MDX content for static pages
+├── server/         # Server-only helpers shared by routes (admin ops, payment, ...)
+├── blocks/         # Page sections that read i18n (disposable demo content)
+├── components/     # Reusable UI, content via props (durable)
+├── content/        # MDX static pages and blog posts
 ├── hooks/          # Shared react-query hooks
-├── components/     # Shared UI (app-layout, app-sidebar, data-table, form-field, user-menu, shadcn)
-└── lib/            # Utilities (api-client, query-client, hash, resp, cookie, cache, rate-limit)
+└── lib/            # Utilities (api-client, query-client, hash, resp, rate-limit, ...)
 
 messages/{en,zh}.json    # Translation source (flat dot-keyed)
 project.inlang/          # Inlang project config
 src/paraglide/           # Compiled messages + runtime (gitignored, generated)
 ```
 
-## Admin Panel
+## User Center & Admin Panel
 
-The admin panel (`/admin`) provides a complete back-office interface:
+The user center (`/settings`) has profile, credits, billing, payments, API
+keys, support tickets and guest posts. Optional pages can be switched off at
+Settings → Users.
 
-| Section  | Pages                            | Features                                          |
-| -------- | -------------------------------- | ------------------------------------------------- |
-| Overview | Dashboard                        | Stats overview                                    |
-| RBAC     | Users, Roles, Permissions        | Full CRUD, role assignment, permission management |
-| Content  | Categories, Posts                | Full CRUD, status tabs, category selector         |
-| Billing  | Payments, Subscriptions, Credits | Server-side pagination, type/status tabs, search  |
-| Settings | System config                    | Collapsible groups, tabbed sections, all i18n     |
+The admin panel (`/admin`):
 
-All admin pages include:
+| Section  | Pages                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------- |
+| Overview | Stats and conversion funnel                                                                 |
+| Users    | Users (with activity timeline), Invite Codes, Roles, Permissions                            |
+| Billing  | Payments, Subscriptions, Credits                                                            |
+| Content  | Categories, Posts, Guest Posts, Tickets                                                     |
+| Agent    | Agent accounts, tokens and audit log                                                        |
+| Settings | General, Users, Auth, Payment, Email, Storage, AI, Analytics, Ads, Customer Service, Notify |
 
-- Server-side paginated data tables with search
-- Dialog-based create/edit/delete forms
-- Complete English and Chinese translations
+Provider credentials live in admin Settings (encrypted at rest when
+`CONFIG_ENCRYPTION_KEY` is set), not in env files.
 
 ## Commands
 
-| Command            | Description                                      |
-| ------------------ | ------------------------------------------------ |
-| `pnpm dev`         | Start Vite dev server (port 3000)                |
-| `pnpm build`       | Production build                                 |
-| `pnpm start`       | Run the production server                        |
-| `pnpm db:setup`    | Copy schema template for chosen database         |
-| `pnpm db:push`     | Push schema to database (dev)                    |
-| `pnpm db:generate` | Generate migration SQL (production)              |
-| `pnpm db:migrate`  | Run migrations (production)                      |
-| `pnpm db:studio`   | Drizzle Studio GUI                               |
-| `pnpm rbac:init`   | Create roles + permissions + optional admin user |
-| `pnpm rbac:assign` | Assign role to user                              |
+| Command            | Description                                            |
+| ------------------ | ------------------------------------------------------ |
+| `pnpm dev`         | Start Vite dev server (port 3000)                      |
+| `pnpm build`       | Production build                                       |
+| `pnpm start`       | Run the production server                              |
+| `pnpm db:setup`    | Copy schema template for chosen database               |
+| `pnpm db:push`     | Push schema to database (dev)                          |
+| `pnpm db:generate` | Generate migration SQL (production)                    |
+| `pnpm db:migrate`  | Run migrations (production)                            |
+| `pnpm db:studio`   | Drizzle Studio GUI                                     |
+| `pnpm rbac:init`   | Create roles + permissions + optional admin user       |
+| `pnpm rbac:assign` | Assign role to user                                    |
+| `pnpm admin:token` | Manage agent tokens; `sync-permissions` after upgrades |
+| `pnpm cf:deploy`   | Build and deploy to Cloudflare Workers                 |
 
 ## Claude Code Skills
 
-| Skill              | What it does                                        |
-| ------------------ | --------------------------------------------------- |
-| `/quick-start`     | Build a complete SaaS from a brief or reference URL |
-| `/new-module`      | Create a backend module (service + API)             |
-| `/new-page`        | Create a dashboard page (client component + nav)    |
-| `/new-static-page` | Create an MDX content page (legal, about, FAQ)      |
+| Skill                | What it does                                                   |
+| -------------------- | -------------------------------------------------------------- |
+| `/quick-start`       | Build a complete SaaS from a brief or reference URL            |
+| `/clone-website`     | Rebuild an existing website on this template                   |
+| `/new-module`        | Create a backend module (service + API)                        |
+| `/new-page`          | Create a dashboard page with API wiring + nav entry            |
+| `/new-static-page`   | Create an MDX content page (legal, about, FAQ)                 |
+| `/design-theme`      | Restyle the palette and fonts                                  |
+| `/generate-image`    | AI-generate a decorative image for a page                      |
+| `/security-scan`     | Check the diff for secrets and vulnerabilities before a commit |
+| `/launch-audit`      | Responsive, theme, SEO, performance and security sweep         |
+| `/deploy-cloudflare` | Deploy to Cloudflare Workers (D1 or Postgres + Hyperdrive)     |
+| `/sync-upstream`     | Pull in the latest template changes                            |
+
+Agent guidance lives in [AGENTS.md](./AGENTS.md); upgrade steps for existing
+projects in [UPGRADING.md](./UPGRADING.md).
 
 ## Environment Variables
 
@@ -114,26 +133,18 @@ All admin pages include:
 # Required (public vars use the VITE_ prefix; secrets stay server-only)
 VITE_APP_URL=http://localhost:3000
 VITE_APP_NAME=My App
-VITE_APP_LOGO=/logo.png
-DATABASE_PROVIDER=sqlite
+DATABASE_PROVIDER=sqlite        # sqlite | postgres | mysql | turso | d1
 DATABASE_URL=file:data/local.db
 AUTH_SECRET=generate-with-openssl-rand-base64-32
 
 # Optional
+VITE_APP_DESCRIPTION=
+VITE_APP_LOGO=/logo.svg
 VITE_DEFAULT_LOCALE=en
-STRIPE_SECRET_KEY=
-RESEND_API_KEY=
-REPLICATE_API_TOKEN=
-
-# Storage (optional — image upload falls back to inline base64 if unset)
-STORAGE_ENDPOINT=
-STORAGE_REGION=auto
-STORAGE_ACCESS_KEY=
-STORAGE_SECRET_KEY=
-STORAGE_BUCKET=
-STORAGE_PUBLIC_DOMAIN=
-INLINE_IMAGE_MAX_KB=2048
+CONFIG_ENCRYPTION_KEY=          # encrypts secrets saved in admin Settings
 ```
+
+See [.env.example](./.env.example) for the full list.
 
 ## License
 
