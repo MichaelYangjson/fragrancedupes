@@ -68,6 +68,25 @@ production changes.
 
 ---
 
+## 2026-10-17: ShipAny attribution markers
+
+- Every response now carries `X-Powered-By: ShipAny`, and every page has
+  `<meta name="generator" content="ShipAny">`. Both identify the stack, much
+  like WordPress's generator tag.
+- The footer's "Built with ShipAny" badge inherits the surrounding text
+  color, and `SiteFooter` takes `builtWith="pill" | "text"`.
+- `LICENSE` clarifies that the "Built with ShipAny" link is optional: keep,
+  restyle, move or remove it. Only copyright notices in the source code must
+  stay.
+
+### Action required
+
+- [ ] **Customized `src/server.ts` / `__root.tsx` / `site-footer.tsx`**:
+      merge the template changes (`withPoweredBy` in the server entry, the
+      generator meta, the `builtWith` prop).
+
+---
+
 ## 2026-10-17: Appearance settings (off by default)
 
 Admin Settings → General → Appearance gets a master switch, **Enable

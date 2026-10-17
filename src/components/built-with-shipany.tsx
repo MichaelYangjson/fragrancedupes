@@ -1,3 +1,5 @@
+import { Heart } from 'lucide-react';
+
 import { envConfigs } from '@/config';
 import { cn } from '@/lib/utils';
 
@@ -9,7 +11,21 @@ function getHostname(url: string): string {
   }
 }
 
-export function BuiltWithShipAny({ className }: { className?: string }) {
+/**
+ * "Built with ShipAny" attribution. Optional under the ShipAny license (keep,
+ * restyle, move or remove it). Colors inherit the surrounding text color, so
+ * it fits dark footers, light surfaces and every theme.
+ *
+ * - pill: outlined capsule (default)
+ * - text: a plain inline link
+ */
+export function BuiltWithShipAny({
+  variant = 'pill',
+  className,
+}: {
+  variant?: 'pill' | 'text';
+  className?: string;
+}) {
   const utm = encodeURIComponent(getHostname(envConfigs.app_url));
   const href = `https://shipany.ai/?utm_source=${utm}`;
 
@@ -17,16 +33,19 @@ export function BuiltWithShipAny({ className }: { className?: string }) {
     <a
       href={href}
       target="_blank"
-      rel="noopener noreferrer"
+      // No noreferrer: shipany.ai's analytics should see the referring site.
+      rel="noopener"
+      title="ShipAny: the SaaS boilerplate"
       className={cn(
-        'inline-flex items-center gap-2 rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-1.5 text-sm font-medium text-neutral-100 transition-colors hover:border-neutral-500 hover:bg-neutral-800',
+        'inline-flex items-center gap-1.5 text-sm font-medium transition-colors',
+        variant === 'pill'
+          ? 'rounded-full border border-current/20 bg-current/5 px-3.5 py-1.5 opacity-90 hover:border-current/40 hover:bg-current/10 hover:opacity-100'
+          : 'underline-offset-4 opacity-70 hover:underline hover:opacity-100',
         className
       )}
     >
       <span>Built with</span>
-      <span aria-hidden className="text-red-500">
-        ❤️
-      </span>
+      <Heart aria-hidden className="size-3.5 fill-red-500 text-red-500" />
       <span>ShipAny</span>
     </a>
   );

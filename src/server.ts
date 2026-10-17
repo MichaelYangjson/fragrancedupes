@@ -71,6 +71,25 @@ function appHost(): string {
   }
 }
 
+// Identifies the stack, like WordPress's generator tag (see also the
+// generator <meta> in __root.tsx). Not a link; adds no SEO value.
+// Response.redirect() and fetched responses have immutable headers: copy
+// those, which also lets the cookie writes below succeed.
+function withPoweredBy(response: Response): Response {
+  try {
+    if (!response.headers.has('X-Powered-By')) {
+      response.headers.set('X-Powered-By', 'ShipAny');
+    }
+    return response;
+  } catch {
+    const copy = new Response(response.body, response);
+    if (!copy.headers.has('X-Powered-By')) {
+      copy.headers.set('X-Powered-By', 'ShipAny');
+    }
+    return copy;
+  }
+}
+
 // Custom server entry — wraps every request in a db scope (one db client per
 // request on Workers, see core/db/request-scope.ts) and Paraglide's middleware
 // so getLocale() resolves per-request (AsyncLocalStorage) during SSR.
@@ -84,7 +103,9 @@ export default {
 };
 
 async function handleRequest(req: Request): Promise<Response> {
-  const response = await paraglideMiddleware(req, () => handler.fetch(req));
+  const response = withPoweredBy(
+    await paraglideMiddleware(req, () => handler.fetch(req))
+  );
   // First-touch attribution: remember UTM params for 30 days so sign-up can
   // stamp them onto the user row. Never overwrite an existing cookie.
   const params = new URL(req.url).searchParams;
