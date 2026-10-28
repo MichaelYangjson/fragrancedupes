@@ -46,6 +46,29 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-10-28: Dependency security upgrade
+
+`pnpm audit` went from 189 advisories (8 critical, 78 high) to 2 (one
+moderate in `drizzle-kit`'s bundled esbuild, dev-only; one low in
+`deepmerge`, no fix published). Notable: TanStack Start (reflected XSS),
+drizzle-orm 0.45 (SQL injection via identifiers), vite, undici, ws, postcss,
+zod, markdown-it, tiptap/prosemirror (paste XSS). Major versions were not
+taken (stripe, resend, lucide-react, motion, TypeScript, react-table).
+
+### Action required
+
+- [ ] **Lockfile**: take `package.json` and `pnpm-lock.yaml`, run
+      `pnpm install`, then `pnpm audit`.
+- [ ] **`next` override**: `pnpm.overrides.next = "-"` stops pnpm from
+      installing Next.js as better-auth's optional peer (it carried most
+      of the critical advisories and is never used here). Keep it.
+- [ ] **Server functions**: TanStack Start renamed `.inputValidator()` back
+      to `.validator()` on `createServerFn`. The old name is gone at runtime
+      too (the build still passes, the call throws), so search your own code
+      for `inputValidator` and rename it.
+- [ ] **Docker**: rebuild with `docker build --pull` so `node:22-alpine`
+      picks up the latest Node 22 security release.
+
 ## 2026-10-28: Subscription renewals could skip credits (fix)
 
 Since the 2026-10-11 renewal hardening, a renewal was treated as "already
