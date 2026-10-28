@@ -30,8 +30,11 @@ execFileSync(
 const { db } = await import('../src/core/db');
 const { credit, order, subscription, user } =
   await import('../src/config/db/schema');
-const { settleCheckoutOrder, handleSubscriptionRenewal } =
-  await import('../src/modules/payment/service');
+const {
+  settleCheckoutOrder,
+  handleSubscriptionRenewal,
+  handleSubscriptionUpdated,
+} = await import('../src/modules/payment/service');
 
 after(async () => {
   await rm(directory, { recursive: true, force: true });
@@ -186,4 +189,108 @@ test('duplicate renewal deliveries for one period create one renewal order and o
     .from(order)
     .where(eq(order.paymentType, 'renew'));
   assert.equal(all.length, 2);
+});
+
+// Stripe sends `customer.subscription.updated` (new period) and
+// `invoice.payment_succeeded` (the renewal payment) together, in either order.
+// Neither order may lose the renewal grant or grant it twice.
+async function renewalFixture(key: string) {
+  await createOrder(`ORD-${key}`, `cs_${key}`);
+  await settleCheckoutOrder(
+    await readOrder(`ORD-${key}`),
+    checkoutSession(`cs_${key}`),
+    'stripe'
+  );
+  const [sub] = await db()
+    .select()
+    .from(subscription)
+    .where(eq(subscription.subscriptionId, `sub_cs_${key}`));
+  const start = new Date(sub.currentPeriodEnd!.getTime());
+  const period = {
+    status: 'active',
+    currentPeriodStart: start,
+    currentPeriodEnd: new Date(start.getTime() + 30 * DAY),
+  };
+  return {
+    sub,
+    start,
+    updated: {
+      subscriptionId: `sub_cs_${key}`,
+      subscriptionInfo: period,
+    },
+    renewal: {
+      paymentStatus: 'paid',
+      paymentResult: { id: `in_${key}` },
+      paymentInfo: { transactionId: `pi_${key}_renew`, paidAt: start },
+      subscriptionId: `sub_cs_${key}`,
+      subscriptionInfo: period,
+    },
+  };
+}
+
+async function renewalState(subscriptionNo: string) {
+  const renewals = await db()
+    .select()
+    .from(order)
+    .where(eq(order.subscriptionNo, subscriptionNo));
+  const renewOrders = renewals.filter(
+    (r: { paymentType: string | null }) => r.paymentType === 'renew'
+  );
+  const grants = renewOrders.length
+    ? await db()
+        .select()
+        .from(credit)
+        .where(eq(credit.orderNo, renewOrders[0].orderNo))
+    : [];
+  const [sub] = await db()
+    .select()
+    .from(subscription)
+    .where(eq(subscription.subscriptionNo, subscriptionNo));
+  return { renewOrders, grants, sub };
+}
+
+for (const order_ of ['updated-first', 'renewal-first'] as const) {
+  test(`renewal is granted exactly once when ${order_.replace('-', ' ')}`, async () => {
+    const { sub, start, updated, renewal } = await renewalFixture(order_);
+    if (order_ === 'updated-first') {
+      await handleSubscriptionUpdated(updated, 'stripe');
+      await handleSubscriptionRenewal(renewal, 'stripe');
+    } else {
+      await handleSubscriptionRenewal(renewal, 'stripe');
+      await handleSubscriptionUpdated(updated, 'stripe');
+    }
+    // A retry of either event changes nothing.
+    await handleSubscriptionRenewal(
+      {
+        ...renewal,
+        paymentInfo: { ...renewal.paymentInfo, transactionId: 'pi_other' },
+      },
+      'stripe'
+    );
+    await handleSubscriptionUpdated(updated, 'stripe');
+
+    const state = await renewalState(sub.subscriptionNo);
+    assert.equal(state.renewOrders.length, 1);
+    assert.equal(state.grants.length, 1);
+    assert.equal(state.grants[0].credits, 1000);
+    assert.equal(state.sub.currentPeriodStart!.getTime(), start.getTime());
+  });
+}
+
+test('a stale subscription update never rewinds the period', async () => {
+  const { sub, start, updated, renewal } = await renewalFixture('stale');
+  await handleSubscriptionRenewal(renewal, 'stripe');
+  await handleSubscriptionUpdated(
+    {
+      ...updated,
+      subscriptionInfo: {
+        status: 'active',
+        currentPeriodStart: sub.currentPeriodStart,
+        currentPeriodEnd: sub.currentPeriodEnd,
+      },
+    },
+    'stripe'
+  );
+  const state = await renewalState(sub.subscriptionNo);
+  assert.equal(state.sub.currentPeriodStart!.getTime(), start.getTime());
 });

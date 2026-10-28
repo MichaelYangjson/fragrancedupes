@@ -46,6 +46,34 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-10-28: Subscription renewals could skip credits (fix)
+
+Since the 2026-10-11 renewal hardening, a renewal was treated as "already
+handled" whenever the subscription's stored period had already moved forward.
+Stripe sends `customer.subscription.updated` (new period) and
+`invoice.payment_succeeded` (the payment) together, and the update usually
+arrives first. When it did, the payment was dropped silently: the user was
+charged, but no renewal order and no credits were created. Creem and PayPal
+went through the same path.
+
+Renewals are now claimed by a renewal order number derived from the period
+(`<subscriptionNo>-<periodStartMs>`, unique), so event order no longer
+matters. Subscription updates only move the period forward.
+
+### Action required
+
+- [ ] **Merge**: take `handleSubscriptionRenewal` and
+      `handleSubscriptionUpdated` in `src/modules/payment/service.ts` together,
+      plus `tests/payment-idempotency.test.ts`. No schema change.
+- [ ] **Find missed renewals** if the project ran the 2026-10-11 code with
+      recurring plans. Compare the provider's paid renewal invoices (Stripe:
+      `billing_reason = subscription_cycle`) since then with
+      `order` rows where `payment_type = 'renew'`. Grant the missing credits
+      by hand from the admin, and contact the affected users.
+- [ ] **Custom renewal code**: if you look up renewal orders by `order_no`
+      format, note the new format above. Older renewals keep their snowflake
+      numbers.
+
 ## 2026-10-17: Guest posts (off by default)
 
 Outside authors can submit paid articles: they write at

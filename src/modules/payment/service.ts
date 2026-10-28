@@ -540,7 +540,13 @@ export async function handleSubscriptionRenewal(
     if (dup) return;
   }
 
-  const renewalOrderNo = getSnowId();
+  // One renewal per subscription period: the order number is derived from the
+  // period, so its unique key is the claim. Never infer "already renewed" from
+  // the stored period — `subscribe.updated` for the same renewal can arrive
+  // first and advance it before the payment does.
+  const renewalOrderNo = `${existingSub.subscriptionNo}-${new Date(
+    subscriptionInfo.currentPeriodStart
+  ).getTime()}`;
 
   const credits = existingSub.creditsAmount || 0;
   const newCredit: any = credits > 0 && {
@@ -565,31 +571,36 @@ export async function handleSubscriptionRenewal(
   let claimed = false;
   try {
     await atomic((q) => [
-      // 1. Claim the renewal by advancing the subscription period. The
-      //    transactionId check above is racy (the provider retries, and several
-      //    events can describe one invoice); only one caller can move the period
-      //    start forward, and only that caller's order and credits commit.
+      // 1. Claim the renewal: no order for this period yet. Concurrent
+      //    callers that both pass collide on the unique orderNo instead; the
+      //    loser throws, the provider retries, and the retry stops here.
       guard({
-        table: subscription,
+        table: order,
         column: 'userId',
-        where: eq(subscription.subscriptionNo, existingSub.subscriptionNo),
-        require: or(
-          isNull(subscription.currentPeriodStart),
-          lt(
-            subscription.currentPeriodStart,
-            subscriptionInfo.currentPeriodStart
-          )
-        )!,
+        where: eq(order.orderNo, renewalOrderNo),
+        require: sql`1 = 0`,
         message: 'Period already renewed',
       }),
+      // 2. Advance the period (never backwards: events arrive out of order).
       q
         .update(subscription)
         .set({
           currentPeriodStart: subscriptionInfo.currentPeriodStart,
           currentPeriodEnd: subscriptionInfo.currentPeriodEnd,
         })
-        .where(eq(subscription.subscriptionNo, existingSub.subscriptionNo)),
-      // 2. Renewal order, 3. renewal credits.
+        .where(
+          and(
+            eq(subscription.subscriptionNo, existingSub.subscriptionNo),
+            or(
+              isNull(subscription.currentPeriodStart),
+              lt(
+                subscription.currentPeriodStart,
+                subscriptionInfo.currentPeriodStart
+              )
+            )
+          )
+        ),
+      // 3. Renewal order, 4. renewal credits.
       q.insert(order).values({
         id: getUuid(),
         orderNo: renewalOrderNo,
@@ -635,7 +646,10 @@ export async function handleSubscriptionRenewal(
 
 // --- Subscription Updated ---
 
-async function handleSubscriptionUpdated(session: any, provider: string) {
+export async function handleSubscriptionUpdated(
+  session: any,
+  provider: string
+) {
   if (!session.subscriptionId || !session.subscriptionInfo) return;
 
   const existingSub = await findByProviderSubscriptionId({
@@ -647,13 +661,29 @@ async function handleSubscriptionUpdated(session: any, provider: string) {
   const info = session.subscriptionInfo;
   await updateBySubscriptionNo(existingSub.subscriptionNo, {
     status: info.status,
-    currentPeriodStart: info.currentPeriodStart,
-    currentPeriodEnd: info.currentPeriodEnd,
     canceledAt: info.canceledAt || null,
     canceledEndAt: info.canceledEndAt || null,
     canceledReason: info.canceledReason || '',
     canceledReasonType: info.canceledReasonType || '',
   });
+  // The period only moves forward, so a late or reordered event can't rewind it.
+  if (info.currentPeriodStart && info.currentPeriodEnd) {
+    await db()
+      .update(subscription)
+      .set({
+        currentPeriodStart: info.currentPeriodStart,
+        currentPeriodEnd: info.currentPeriodEnd,
+      })
+      .where(
+        and(
+          eq(subscription.subscriptionNo, existingSub.subscriptionNo),
+          or(
+            isNull(subscription.currentPeriodStart),
+            lt(subscription.currentPeriodStart, info.currentPeriodStart)
+          )
+        )
+      );
+  }
 }
 
 // --- Subscription Canceled ---
