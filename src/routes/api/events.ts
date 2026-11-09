@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { isSameOriginRequest } from '@/server/same-origin';
 
 import { getAuth } from '@/core/auth';
 import { parseClientEvent, recordEvent } from '@/modules/events/service';
@@ -15,8 +16,7 @@ async function POST({ request }: { request: Request }) {
   });
   if (limited) return limited;
 
-  const origin = request.headers.get('origin');
-  if (!origin || origin !== new URL(request.url).origin)
+  if (!isSameOriginRequest(request))
     return respErr('Same-origin request required', { status: 403 });
 
   try {

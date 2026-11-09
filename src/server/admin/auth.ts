@@ -1,3 +1,5 @@
+import { isSameOriginRequest } from '@/server/same-origin';
+
 import { getAuth } from '@/core/auth';
 import { matchPermission } from '@/core/auth/rbac';
 import { validateAdminKey } from '@/modules/admin-access/service';
@@ -33,7 +35,6 @@ export function requirePermission(actor: AdminActor, permission: string) {
 }
 export function checkSessionOrigin(request: Request, actor: AdminActor) {
   if (actor.tokenId || ['GET', 'HEAD'].includes(request.method)) return;
-  const origin = request.headers.get('origin');
-  if (!origin || origin !== new URL(request.url).origin)
+  if (!isSameOriginRequest(request))
     throw new AdminError('Same-origin request required', 403);
 }
