@@ -46,6 +46,26 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-11-12: Self-hosted Plausible works without PLAUSIBLE_SCRIPT_HOSTS
+
+The Plausible script URL (admin Settings → Analytics) now accepts any https
+host while the deployment env `PLAUSIBLE_SCRIPT_HOSTS` is **unset**. A
+self-hosted Plausible no longer stops loading just because that variable was
+never added to production. When the variable **is** set, it still works as
+before: only `plausible.io` and the listed hosts are accepted.
+Takes `src/lib/embed-ids.ts` (plus copy in `settings.ts`, `messages/*.json`).
+
+### Action required
+
+- [ ] Nothing, unless the project wants the stricter rule: then set
+      `PLAUSIBLE_SCRIPT_HOSTS` to the script host(s), e.g.
+      `PLAUSIBLE_SCRIPT_HOSTS=stats.example.com`. That limits which script
+      an account with settings write access can load into every page,
+      including admins' browsers. Projects that already set it keep the
+      strict rule with no change.
+- [ ] The 2026-10-12 step "set `PLAUSIBLE_SCRIPT_HOSTS` for self-hosted
+      Plausible" is now optional.
+
 ## 2026-10-28: Dependency security upgrade
 
 `pnpm audit` went from 189 advisories (8 critical, 78 high) to 2 (one

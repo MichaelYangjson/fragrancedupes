@@ -604,7 +604,9 @@ money, credits, permissions, secrets, or user input:
      and total size.
    - A setting that becomes a `<script src>` or other executable URL needs a
      host allow-list taken from deployment env, not from settings. "https"
-     alone is not trust.
+     alone is not trust. Exception: the Plausible script URL accepts any
+     https host until `PLAUSIBLE_SCRIPT_HOSTS` is set (then that list
+     applies), so self-hosted Plausible works without deployment config.
 6. **Accounts**
    - Don't auto-link or auto-verify identities. Keep better-auth's
      `requireLocalEmailVerified`.

@@ -45,7 +45,7 @@ export async function POST({ request, actor }: AdminHandlerContext) {
     // These values end up inside inline <script> tags / script URLs. Only
     // values being changed are checked: the settings form posts every field
     // of the tab, and a stored value that stopped passing (e.g. a
-    // self-hosted Plausible host not yet in PLAUSIBLE_SCRIPT_HOSTS) must not
+    // Plausible host outside a newly set PLAUSIBLE_SCRIPT_HOSTS) must not
     // block saving the others. It is still dropped at render.
     const stored = await getAllConfigs();
     for (const [name, value] of Object.entries(body)) {
@@ -71,5 +71,5 @@ function plausibleSrcError(value: string) {
   } catch {}
   if (!host || !/^https:/i.test(value.trim()))
     return 'plausible_src must be a same-site path (e.g. /js/script.js) or an https URL.';
-  return `The Plausible script host ${host} is not allowed. Add PLAUSIBLE_SCRIPT_HOSTS=${host} to the server environment (comma-separate several hosts), then restart or redeploy. No rebuild needed.`;
+  return `The Plausible script host ${host} is not in the server env PLAUSIBLE_SCRIPT_HOSTS. Add it there (comma-separate several hosts) or remove that variable, then restart or redeploy. No rebuild needed.`;
 }

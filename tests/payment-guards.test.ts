@@ -256,65 +256,43 @@ test('the admin order edit can only close unpaid orders', async () => {
   assert.equal(row.status, 'paid');
 });
 
-test('the Plausible script must come from plausible.io or a deployment-listed host', () => {
-  assert.equal(
-    isValidEmbedSetting('plausible_src', 'https://plausible.io/js/pa-abc.js'),
-    true
-  );
-  assert.equal(
-    isValidEmbedSetting('plausible_src', 'https://evil.example/x.js'),
-    false
-  );
-  assert.equal(
-    isValidEmbedSetting(
-      'plausible_src',
-      'https://plausible.io.evil.example/x.js'
-    ),
-    false
-  );
-  assert.equal(
-    isValidEmbedSetting('plausible_src', 'http://plausible.io/js/script.js'),
-    false
-  );
-  assert.equal(isValidEmbedSetting('plausible_src', '/js/script.js'), true);
+test('the Plausible script: any https host until PLAUSIBLE_SCRIPT_HOSTS restricts it', () => {
+  const ok = (src: string) => isValidEmbedSetting('plausible_src', src);
+  const self = 'https://stats.example.com/js/script.js';
+
+  // Not set: plausible.io and a self-hosted https host both work.
+  assert.equal(ok('https://plausible.io/js/pa-abc.js'), true);
+  assert.equal(ok(self), true);
+  // The URL shape is still enforced either way.
+  assert.equal(ok('http://plausible.io/js/script.js'), false);
+  assert.equal(ok('https://user:pw@stats.example.com/x.js'), false);
+  assert.equal(ok('javascript:alert(1)'), false);
+  assert.equal(ok('/js/script.js'), true);
   for (const src of [
     '//evil.example/x.js',
     '/\\evil.example/x.js',
     '/\\/evil.example/x.js',
   ])
-    assert.equal(isValidEmbedSetting('plausible_src', src), false, src);
-  // Runtime server env, and the older build-time name, both count.
+    assert.equal(ok(src), false, src);
+
+  // Set: only plausible.io and the listed hosts. Runtime server env and the
+  // older build-time name both count.
   for (const name of [
     'PLAUSIBLE_SCRIPT_HOSTS',
     'VITE_PLAUSIBLE_SCRIPT_HOSTS',
   ]) {
     process.env[name] = 'other.example, Stats.Example.com';
-    assert.equal(
-      isValidEmbedSetting(
-        'plausible_src',
-        'https://stats.example.com/js/script.js'
-      ),
-      true,
-      name
-    );
+    assert.equal(ok(self), true, name);
+    assert.equal(ok('https://plausible.io/js/pa-abc.js'), true, name);
+    assert.equal(ok('https://evil.example/x.js'), false, name);
+    assert.equal(ok('https://plausible.io.evil.example/x.js'), false, name);
+    assert.equal(ok('/js/script.js'), true, name);
     delete process.env[name];
   }
-  assert.equal(
-    isValidEmbedSetting(
-      'plausible_src',
-      'https://stats.example.com/js/script.js'
-    ),
-    false
-  );
   (globalThis as any).__CF_ENV__ = {
     PLAUSIBLE_SCRIPT_HOSTS: 'stats.example.com',
   };
-  assert.equal(
-    isValidEmbedSetting(
-      'plausible_src',
-      'https://stats.example.com/js/script.js'
-    ),
-    true
-  );
+  assert.equal(ok(self), true);
+  assert.equal(ok('https://evil.example/x.js'), false);
   delete (globalThis as any).__CF_ENV__;
 });

@@ -13,11 +13,15 @@ const EMBED_ID_PATTERNS: Record<string, RegExp> = {
 };
 
 /**
- * Hosts allowed to serve the Plausible script. A script URL runs with the
- * site's full authority (including in admins' browsers), so "any https URL"
- * would let anyone with settings.write load their own JS. Self-hosted
- * Plausible is opted into by deployment config, never by a settings value:
+ * Hosts listed in the deployment env PLAUSIBLE_SCRIPT_HOSTS, lowercased.
+ * Empty when it is not set.
+ *
+ * Not set (the default): any https script URL is accepted, so a self-hosted
+ * Plausible works without extra deployment config. Set: only plausible.io
+ * and the listed hosts may serve the script, e.g.
  * PLAUSIBLE_SCRIPT_HOSTS=stats.example.com,plausible.example.org
+ * Set it to lock the script host down, because a script URL runs with the
+ * site's full authority (including in admins' browsers).
  *
  * Read at runtime on the server (process.env, or the Workers env), so a
  * restart or redeploy picks it up without a rebuild. The older build-time
@@ -39,19 +43,17 @@ export function plausibleScriptHosts(): string[] {
   ]
     .filter((v) => typeof v === 'string')
     .join(',');
-  return [
-    'plausible.io',
-    ...raw
-      .split(',')
-      .map((h) => h.trim().toLowerCase())
-      .filter(Boolean),
-  ];
+  return raw
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
 }
 
 /**
- * A same-site path or a credential-free https URL. Only the shape: which
- * hosts may serve the script is checked on the server (isValidEmbedSetting),
- * because the host list is server runtime config the browser can't see.
+ * A same-site path or a credential-free https URL. Only the shape: whether
+ * PLAUSIBLE_SCRIPT_HOSTS restricts the host is checked on the server
+ * (isValidEmbedSetting), because it is server runtime config the browser
+ * can't see.
  */
 export function isScriptUrlShape(value: string): boolean {
   // A same-site path (e.g. a /js/script.js proxy) serves the site's own code.
@@ -75,7 +77,10 @@ export function isScriptUrlShape(value: string): boolean {
 function isAllowedPlausibleSrc(value: string) {
   if (!isScriptUrlShape(value)) return false;
   if (value.startsWith('/')) return true;
-  return plausibleScriptHosts().includes(new URL(value).hostname.toLowerCase());
+  const hosts = plausibleScriptHosts();
+  if (hosts.length === 0) return true;
+  const host = new URL(value).hostname.toLowerCase();
+  return host === 'plausible.io' || hosts.includes(host);
 }
 
 /** True for blank or well-formed values of a known embed setting; other names always pass. */

@@ -1054,7 +1054,7 @@ export function getSettings(): Setting[] {
       title: 'Script Src',
       type: 'text',
       placeholder: 'https://plausible.example.com/js/pa-XXXXX.js',
-      tip: 'Paste the complete site-specific script URL from Plausible, or leave blank to use the legacy cloud script. Accepts a same-site proxy path (e.g. /js/script.js) or an https URL on plausible.io; a self-hosted domain must be listed in the server env PLAUSIBLE_SCRIPT_HOSTS (restart or redeploy, no rebuild)',
+      tip: 'Paste the complete site-specific script URL from Plausible, or leave blank to use the legacy cloud script. Accepts a same-site proxy path (e.g. /js/script.js) or an https URL (plausible.io or self-hosted). If the server env PLAUSIBLE_SCRIPT_HOSTS is set, only plausible.io and the hosts listed there are accepted',
       group: 'plausible',
       tab: 'analytics',
     },

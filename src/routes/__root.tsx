@@ -55,8 +55,8 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
   const { getCookie } = await import('@tanstack/react-start/server');
   const { safeEmbedSetting } = await import('@/lib/embed-ids');
   const configs = await getAllConfigs();
-  // Host allow-list (PLAUSIBLE_SCRIPT_HOSTS) is runtime server env. A
-  // configured src that fails it turns Plausible off rather than falling
+  // Optional host allow-list (PLAUSIBLE_SCRIPT_HOSTS) is runtime server env.
+  // A configured src that fails it turns Plausible off rather than falling
   // back to the plausible.io script.
   const rawPlausibleSrc = configs.plausible_src?.trim() || '';
   const plausibleSrc = safeEmbedSetting('plausible_src', rawPlausibleSrc);

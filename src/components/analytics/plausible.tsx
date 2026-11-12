@@ -13,7 +13,7 @@ export function Plausible({
   domain?: string;
   src?: string;
 }) {
-  // The host was checked on the server against PLAUSIBLE_SCRIPT_HOSTS (see
+  // The host was checked on the server against PLAUSIBLE_SCRIPT_HOSTS, if set (see
   // __root.tsx); here only the shape, which needs no server config.
   const scriptSrc = src.trim();
   if (!scriptSrc || !isScriptUrlShape(scriptSrc)) return null;

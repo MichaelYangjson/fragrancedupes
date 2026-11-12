@@ -943,7 +943,7 @@
   "admin.settings.tips.payments_enabled": "开启后用户中心显示「付款记录」（订单和发票）。",
   "admin.settings.tips.apikeys_enabled": "开启后用户中心显示「API 密钥」，用户可以创建密钥调用你的 API。默认关闭。",
   "admin.settings.tips.tickets_enabled": "开启后用户中心显示「工单支持」，页面右下角显示客服按钮。如果用其他渠道做客服可以关闭，已有工单仍可在后台查看。",
-  "admin.settings.tips.plausible_src": "填写 Plausible 提供的脚本地址。支持 plausible.io 的 https 地址,或 /js/script.js 这类同站代理路径。自托管 Plausible 需要在服务端环境变量 PLAUSIBLE_SCRIPT_HOSTS 中加入其域名(多个用逗号分隔),然后重启或重新部署即可,无需重新构建。",
+  "admin.settings.tips.plausible_src": "填写 Plausible 提供的脚本地址:https 地址(plausible.io 或自托管均可),或 /js/script.js 这类同站代理路径。可选加固:在服务端环境变量 PLAUSIBLE_SCRIPT_HOSTS 中填写域名(多个用逗号分隔)后,只允许 plausible.io 和这些域名。",
   "admin.settings.fields.cookie_consent_enabled": "启用 Cookie 弹框",
   "admin.settings.tips.cookie_consent_enabled": "如果有欧盟/英国访客，并且使用了 Google Analytics 或 AdSense，建议开启。",
   "admin.settings.fields.adsense_code": "Publisher ID",
