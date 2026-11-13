@@ -6,6 +6,7 @@ import { Coins } from 'lucide-react';
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link } from '@/core/i18n/navigation';
 import { apiGet, type PageResult } from '@/lib/api-client';
+import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { DataTable, type Column } from '@/components/data-table';
@@ -73,6 +74,15 @@ function CreditsPage() {
 
   const columns: Column<CreditRow>[] = [
     {
+      header: m['settings.credits.date'](),
+      className: 'whitespace-nowrap',
+      cell: (r) => (
+        <span className="text-muted-foreground text-sm tabular-nums">
+          {formatDateTime(r.createdAt)}
+        </span>
+      ),
+    },
+    {
       header: m['settings.credits.transaction_no'](),
       cell: (r) => <span className="font-mono text-xs">{r.transactionNo}</span>,
     },
@@ -122,14 +132,6 @@ function CreditsPage() {
       cell: (r) => (
         <span className="text-muted-foreground text-sm">
           {r.expiresAt ? new Date(r.expiresAt).toLocaleDateString() : '—'}
-        </span>
-      ),
-    },
-    {
-      header: m['settings.credits.date'](),
-      cell: (r) => (
-        <span className="text-muted-foreground text-sm">
-          {new Date(r.createdAt).toLocaleDateString()}
         </span>
       ),
     },

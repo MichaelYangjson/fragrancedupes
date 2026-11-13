@@ -233,7 +233,7 @@
   "settings.credits.remaining": "剩余",
   "settings.credits.description_col": "说明",
   "settings.credits.expires_at": "过期时间",
-  "settings.credits.date": "日期",
+  "settings.credits.date": "时间",
   "settings.apikeys.title": "API 密钥",
   "settings.apikeys.description": "管理你的 API 密钥",
   "settings.apikeys.your_keys": "你的密钥",

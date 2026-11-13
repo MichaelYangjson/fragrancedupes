@@ -233,7 +233,7 @@
   "settings.credits.remaining": "Remaining",
   "settings.credits.description_col": "Description",
   "settings.credits.expires_at": "Expires",
-  "settings.credits.date": "Date",
+  "settings.credits.date": "Time",
   "settings.apikeys.title": "API Keys",
   "settings.apikeys.description": "Manage your API keys for programmatic access",
   "settings.apikeys.your_keys": "Your Keys",
