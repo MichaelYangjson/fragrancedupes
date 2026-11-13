@@ -34,6 +34,7 @@ const {
   settleCheckoutOrder,
   handleSubscriptionRenewal,
   handleSubscriptionUpdated,
+  fillMissingInvoiceUrls,
 } = await import('../src/modules/payment/service');
 
 after(async () => {
@@ -293,4 +294,97 @@ test('a stale subscription update never rewinds the period', async () => {
   );
   const state = await renewalState(sub.subscriptionNo);
   assert.equal(state.sub.currentPeriodStart!.getTime(), start.getTime());
+});
+
+test('a Stripe first payment missing its invoice link gets it filled once', async () => {
+  const seed = async (
+    orderNo: string,
+    values: {
+      status: string;
+      invoiceId: string | null;
+      invoiceUrl: string | null;
+      paymentProvider?: string;
+    }
+  ) => {
+    await createOrder(orderNo, `cs_${orderNo}`);
+    await db().update(order).set(values).where(eq(order.orderNo, orderNo));
+    const [row] = await db()
+      .select()
+      .from(order)
+      .where(eq(order.orderNo, orderNo));
+    return row;
+  };
+  const missing = await seed('ORD-INV-1', {
+    status: 'paid',
+    invoiceId: 'in_1',
+    invoiceUrl: null,
+  });
+  const empty = await seed('ORD-INV-2', {
+    status: 'paid',
+    invoiceId: 'in_2',
+    invoiceUrl: '',
+  });
+  const has = await seed('ORD-INV-3', {
+    status: 'paid',
+    invoiceId: 'in_3',
+    invoiceUrl: 'https://invoice.stripe.com/i/old',
+  });
+  const unpaid = await seed('ORD-INV-4', {
+    status: 'created',
+    invoiceId: 'in_4',
+    invoiceUrl: null,
+  });
+  const paypal = await seed('ORD-INV-5', {
+    status: 'paid',
+    invoiceId: 'cap_5',
+    invoiceUrl: null,
+    paymentProvider: 'paypal',
+  });
+  const broken = await seed('ORD-INV-6', {
+    status: 'paid',
+    invoiceId: 'in_6',
+    invoiceUrl: null,
+  });
+  const unsafe = await seed('ORD-INV-7', {
+    status: 'paid',
+    invoiceId: 'in_7',
+    invoiceUrl: null,
+  });
+
+  const asked: string[] = [];
+  const lookup = async (id: string) => {
+    asked.push(id);
+    if (id === 'in_6') throw new Error('stripe down');
+    if (id === 'in_7') return 'javascript:alert(1)';
+    return `https://invoice.stripe.com/i/${id}`;
+  };
+  const rows = [missing, empty, has, unpaid, paypal, broken, unsafe];
+  const filled = await fillMissingInvoiceUrls(rows, { lookup });
+
+  assert.deepEqual(asked.sort(), ['in_1', 'in_2', 'in_6', 'in_7']);
+  assert.equal(filled.get(missing.id), 'https://invoice.stripe.com/i/in_1');
+  assert.equal(filled.get(empty.id), 'https://invoice.stripe.com/i/in_2');
+  assert.equal(filled.size, 2, 'failed and non-https lookups fill nothing');
+
+  const urlOf = async (orderNo: string) =>
+    (await db().select().from(order).where(eq(order.orderNo, orderNo)))[0]
+      .invoiceUrl;
+  assert.equal(await urlOf('ORD-INV-1'), 'https://invoice.stripe.com/i/in_1');
+  assert.equal(await urlOf('ORD-INV-3'), 'https://invoice.stripe.com/i/old');
+  assert.equal(await urlOf('ORD-INV-6'), null);
+  assert.equal(await urlOf('ORD-INV-7'), null);
+
+  // Saved: the next read of those rows asks Stripe nothing.
+  const reread = await db()
+    .select()
+    .from(order)
+    .where(eq(order.orderNo, 'ORD-INV-1'));
+  asked.length = 0;
+  await fillMissingInvoiceUrls(reread, { lookup });
+  assert.deepEqual(asked, []);
+
+  // Capped per call.
+  asked.length = 0;
+  await fillMissingInvoiceUrls([broken, unsafe], { lookup, limit: 1 });
+  assert.equal(asked.length, 1);
 });

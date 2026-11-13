@@ -964,3 +964,70 @@ export async function getUserOrders(userId: string) {
     .where(and(eq(order.userId, userId), isNull(order.deletedAt)))
     .orderBy(desc(order.createdAt));
 }
+
+/**
+ * Fill in the missing Stripe invoice link for paid orders listed on a page.
+ * Orders settled from a checkout session before the provider looked the
+ * invoice up have `invoiceId` but no `invoiceUrl`, so the payments page showed
+ * no invoice. Looks each one up once and saves it, so later reads are free.
+ * Best effort and capped per call: a failed lookup leaves the row unchanged.
+ * Returns a map of order id → invoice URL for the rows it filled.
+ */
+export async function fillMissingInvoiceUrls(
+  rows: {
+    id: string;
+    status: string | null;
+    paymentProvider: string | null;
+    invoiceId: string | null;
+    invoiceUrl: string | null;
+  }[],
+  options: {
+    limit?: number;
+    /** Tests replace the Stripe lookup. */
+    lookup?: (invoiceId: string) => Promise<string | undefined>;
+  } = {}
+): Promise<Map<string, string>> {
+  const limit = options.limit ?? 10;
+  const filled = new Map<string, string>();
+  const missing = rows
+    .filter(
+      (r) =>
+        r.paymentProvider === 'stripe' &&
+        r.invoiceId &&
+        !r.invoiceUrl &&
+        r.status !== OrderStatus.CREATED &&
+        r.status !== OrderStatus.PENDING
+    )
+    .slice(0, limit);
+  if (missing.length === 0) return filled;
+
+  let lookup = options.lookup;
+  if (!lookup) {
+    const provider = (await getPaymentManager()).getProvider('stripe');
+    if (!provider?.getPaymentInvoice) return filled;
+    lookup = async (invoiceId) =>
+      (await provider.getPaymentInvoice!({ invoiceId })).invoiceUrl;
+  }
+
+  await Promise.all(
+    missing.map(async (r) => {
+      try {
+        const url = await lookup(r.invoiceId!);
+        if (!url || !/^https:\/\//.test(url)) return;
+        await db()
+          .update(order)
+          .set({ invoiceUrl: url })
+          .where(
+            and(
+              eq(order.id, r.id),
+              or(isNull(order.invoiceUrl), eq(order.invoiceUrl, ''))
+            )
+          );
+        filled.set(r.id, url);
+      } catch (error) {
+        console.warn('fill invoice url failed', r.id, error);
+      }
+    })
+  );
+  return filled;
+}

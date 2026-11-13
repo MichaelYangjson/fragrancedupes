@@ -4,6 +4,7 @@ import { and, count, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
 import { getAuth } from '@/core/auth';
 import { db } from '@/core/db';
 import { guestPost, order, post } from '@/config/db/schema';
+import { fillMissingInvoiceUrls } from '@/modules/payment/service';
 import { respErr, respPage } from '@/lib/resp';
 
 async function GET({ request }: { request: Request }) {
@@ -55,6 +56,7 @@ async function GET({ request }: { request: Request }) {
         paymentType: order.paymentType,
         productName: order.productName,
         planName: order.planName,
+        invoiceId: order.invoiceId,
         invoiceUrl: order.invoiceUrl,
         paidAt: order.paidAt,
         createdAt: order.createdAt,
@@ -65,6 +67,11 @@ async function GET({ request }: { request: Request }) {
       .orderBy(desc(order.createdAt))
       .limit(pageSize)
       .offset(offset);
+
+    // Older Stripe first payments were saved without the invoice link.
+    const invoiceUrls = await fillMissingInvoiceUrls(rows).catch(
+      () => new Map<string, string>()
+    );
 
     // What a reference points to, e.g. the guest post an order paid for
     // (the buyer's own only).
@@ -93,13 +100,18 @@ async function GET({ request }: { request: Request }) {
     const items = rows.map(
       ({
         reference,
+        invoiceId: _invoiceId,
         ...r
-      }: { reference: string | null } & Record<string, unknown>) => {
+      }: {
+        reference: string | null;
+        invoiceId: string | null;
+      } & Record<string, unknown>) => {
         const id = reference?.startsWith('guest_post:')
           ? reference.slice('guest_post:'.length)
           : null;
         return {
           ...r,
+          invoiceUrl: invoiceUrls.get(r.id as string) ?? r.invoiceUrl,
           guestPost:
             id && titles.has(id) ? { id, title: titles.get(id) || '' } : null,
         };

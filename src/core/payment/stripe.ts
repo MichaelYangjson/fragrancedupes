@@ -502,6 +502,26 @@ export class StripeProvider implements PaymentProvider {
     }
   }
 
+  /**
+   * The hosted invoice page for a checkout session's invoice. The session
+   * only carries the invoice ID, so without this lookup a first payment
+   * (one-time, or a subscription's first period) never gets an invoice link.
+   * Best effort: a failed lookup must not block settling a paid order.
+   */
+  private async hostedInvoiceUrl(
+    invoice: string | Stripe.Invoice | null | undefined
+  ): Promise<string> {
+    if (!invoice) return '';
+    if (typeof invoice !== 'string') return invoice.hosted_invoice_url || '';
+    try {
+      const found = await this.client.invoices.retrieve(invoice);
+      return found.hosted_invoice_url || '';
+    } catch (error) {
+      console.warn('stripe: invoice lookup failed', invoice, error);
+      return '';
+    }
+  }
+
   // build payment session from checkout session
   private async buildPaymentSessionFromCheckoutSession(
     session: Stripe.Response<Stripe.Checkout.Session>
@@ -515,6 +535,11 @@ export class StripeProvider implements PaymentProvider {
         session.subscription as string
       );
     }
+
+    const invoiceId =
+      typeof session.invoice === 'string'
+        ? session.invoice
+        : session.invoice?.id || '';
 
     const result: PaymentSession = {
       provider: this.name,
@@ -537,8 +562,8 @@ export class StripeProvider implements PaymentProvider {
           ? (session.customer as string)
           : undefined,
         paidAt: session.created ? new Date(session.created * 1000) : undefined,
-        invoiceId: session.invoice ? (session.invoice as string) : undefined,
-        invoiceUrl: '',
+        invoiceId: invoiceId || undefined,
+        invoiceUrl: await this.hostedInvoiceUrl(session.invoice),
       },
       paymentResult: session,
       metadata: session.metadata,

@@ -46,6 +46,22 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-11-13: Stripe invoice links on first payments
+
+A Stripe first payment (one-time purchase, or a subscription's first period)
+was saved with the invoice ID but no invoice link, so the user's payments
+page showed no invoice for it. Only renewals had one. Settling now looks up
+the hosted invoice page, and `/api/user/orders` fills in the link for older
+orders the first time the user opens that page (at most 10 per request, saved
+once found). Takes `src/core/payment/stripe.ts`, `fillMissingInvoiceUrls` in
+`src/modules/payment/service.ts`, and `src/routes/api/user/orders.ts`
+together.
+
+### Action required
+
+- [ ] Nothing. Orders placed before Stripe Checkout had `invoice_creation`
+      on have no invoice at Stripe and keep showing none.
+
 ## 2026-11-12: Self-hosted Plausible works without PLAUSIBLE_SCRIPT_HOSTS
 
 The Plausible script URL (admin Settings → Analytics) now accepts any https
