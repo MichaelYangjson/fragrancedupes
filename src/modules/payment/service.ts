@@ -20,8 +20,10 @@ import {
 } from '@/core/payment/types';
 import { credit, order, subscription } from '@/config/db/schema';
 import {
+  findActiveRewardByOrderNo,
   planAffiliateReward,
   planAffiliateRewardRevoke,
+  type PlannedAffiliateReward,
 } from '@/modules/affiliates/service';
 import { getAllConfigs } from '@/modules/config/service';
 import {
@@ -465,7 +467,7 @@ export async function settleCheckoutOrder(
 
     // Guest post orders submit their draft for review in the same write.
     const guestPost = planGuestPostFulfillment(existingOrder);
-    // Affiliate coupon: the code owner's commission, in the same write.
+    // Affiliate reward (coupon owner or inviter), in the same write.
     const affiliateReward = await planAffiliateReward(existingOrder);
 
     let claimed = false;
@@ -491,8 +493,8 @@ export async function settleCheckoutOrder(
         newCredit && q.insert(credit).values(newCredit),
         // 4. Guest post: the paid draft enters review.
         ...(guestPost ? guestPost.steps(q) : []),
-        // 5. Affiliate commission (unique per order).
-        ...(affiliateReward ? affiliateReward(q) : []),
+        // 5. Affiliate reward (unique per order).
+        ...affiliateRewardSteps(q, affiliateReward, existingOrder.orderNo),
       ]);
       claimed = true;
     } catch (error) {
@@ -523,6 +525,39 @@ export async function settleCheckoutOrder(
         )
       );
   }
+}
+
+// --- Affiliate reward ---
+
+/** The reward row, plus the affiliate's credit grant in credits mode. */
+function affiliateRewardSteps(
+  q: any,
+  planned: PlannedAffiliateReward | null,
+  orderNo: string
+) {
+  if (!planned) return [];
+  const grant = planned.credits;
+  return [
+    ...planned.steps(q),
+    grant &&
+      q.insert(credit).values({
+        id: getUuid(),
+        userId: grant.userId,
+        userEmail: '',
+        orderNo,
+        // One grant per order, like the reward itself.
+        transactionNo: `aff_${orderNo}`,
+        transactionType: 'grant',
+        transactionScene: 'affiliate',
+        credits: grant.amount,
+        remainingCredits: grant.amount,
+        description: 'Affiliate reward',
+        expiresAt: calculateCreditExpirationTime({
+          creditsValidDays: grant.validDays,
+        }),
+        status: 'active',
+      }),
+  ];
 }
 
 // --- Subscription Renewal ---
@@ -572,6 +607,16 @@ export async function handleSubscriptionRenewal(
   const renewalOrderNo = `${existingSub.subscriptionNo}-${new Date(
     subscriptionInfo.currentPeriodStart
   ).getTime()}`;
+
+  // Affiliate reward for the renewal, if the rule pays on repeat payments.
+  const affiliateReward = await planAffiliateReward({
+    userId: existingSub.userId,
+    orderNo: renewalOrderNo,
+    amount: paymentInfo?.paymentAmount || existingSub.amount,
+    currency: paymentInfo?.paymentCurrency || existingSub.currency,
+    paymentType: 'renew',
+    subscriptionNo: existingSub.subscriptionNo,
+  });
 
   const credits = existingSub.creditsAmount || 0;
   const newCredit: any = credits > 0 && {
@@ -659,6 +704,7 @@ export async function handleSubscriptionRenewal(
         paymentUserId: paymentInfo?.paymentUserId,
       }),
       newCredit && q.insert(credit).values(newCredit),
+      ...affiliateRewardSteps(q, affiliateReward, renewalOrderNo),
     ]);
     claimed = true;
   } catch (error) {
@@ -883,6 +929,19 @@ export async function refundOrder(params: {
   const refundAmount = refund?.amount ?? paidAmount;
   let creditsDeducted = 0;
   try {
+    // Credits an affiliate earned from this order go back too (unspent ones).
+    const affiliateReward = await findActiveRewardByOrderNo(
+      existingOrder.orderNo
+    );
+    const affiliateDeduction =
+      affiliateReward && affiliateReward.rewardCredits > 0
+        ? await planDeductForRefund({
+            userId: affiliateReward.userId,
+            orderNo: existingOrder.orderNo,
+            credits: affiliateReward.rewardCredits,
+            description: `Affiliate reward refund ${existingOrder.orderNo}`,
+          })
+        : null;
     const deduction = await planDeductForRefund({
       userId: existingOrder.userId,
       userEmail: existingOrder.userEmail || '',
@@ -906,6 +965,7 @@ export async function refundOrder(params: {
       ...planGuestPostRefund(existingOrder.orderNo)(q),
       // A refunded order takes back its affiliate commission.
       ...planAffiliateRewardRevoke(existingOrder.orderNo)(q),
+      ...(affiliateDeduction ? affiliateDeduction.steps(q) : []),
       q
         .update(order)
         .set({

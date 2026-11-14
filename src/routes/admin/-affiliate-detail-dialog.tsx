@@ -5,6 +5,7 @@ import { tDynamic } from '@/core/i18n/dynamic';
 import { apiGet, type PageResult } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
+import { formatCredits } from '@/blocks/affiliate-reward-rule';
 import { DataTable, type Column } from '@/components/data-table';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -24,8 +25,8 @@ import {
   PlainUser,
   RewardStatusBadge,
   RewardTypeBadge,
+  RewardValue,
   TabStrip,
-  tierLabel,
   WithdrawStatusBadge,
   type CurrencyAmount,
 } from './-affiliate-shared';
@@ -37,9 +38,9 @@ export interface AffiliateRow {
   userEmail: string | null;
   userAvatar: string | null;
   status: string;
-  role: string;
-  budgetPercent: number;
-  effectiveBudgetPercent: number;
+  /** Own cash commission percent; 0 = the global setting. */
+  commissionPercent: number;
+  effectiveCommissionPercent: number;
   applyReason: string;
   createdAt: string;
   coupons: { code: string; discountPercent: number; isDefault: boolean }[];
@@ -52,9 +53,10 @@ export interface AffiliateRow {
 }
 
 interface DetailSummary {
-  affiliate: (AffiliateRow & { effectiveBudgetPercent: number }) | null;
+  affiliate: (AffiliateRow & { effectiveCommissionPercent: number }) | null;
   inviteTotal: number;
   rewardTotal: number;
+  rewardCredits: number;
   rewardAmounts: CurrencyAmount[];
   withdrawAmounts: CurrencyAmount[];
   rewardBalances: CurrencyAmount[];
@@ -91,6 +93,7 @@ interface DetailReward {
   orderNo: string;
   rewardType: string;
   rewardAmount: number;
+  rewardCredits: number | null;
   rewardCurrency: string;
   status: string;
   createdAt: string;
@@ -189,6 +192,14 @@ export function AffiliateDetailDialog({
       label: m['admin.affiliates.detail.reward_earned'](),
       value: formatAmounts(summary?.rewardAmounts),
     },
+    ...(summary?.rewardCredits
+      ? [
+          {
+            label: m['admin.affiliates.detail.credits_earned'](),
+            value: formatCredits(summary.rewardCredits),
+          },
+        ]
+      : []),
     {
       label: m['admin.affiliates.detail.reward_withdrawn'](),
       value: formatAmounts(summary?.withdrawAmounts),
@@ -246,14 +257,7 @@ export function AffiliateDetailDialog({
     {
       header: m['admin.affiliates.fields.reward_amount'](),
       className: 'text-right',
-      cell: (r) => (
-        <MoneyText
-          amount={r.rewardAmount}
-          currency={r.rewardCurrency}
-          tone={r.status === 'revoked' ? 'muted' : 'positive'}
-          strike={r.status === 'revoked'}
-        />
-      ),
+      cell: (r) => <RewardValue reward={r} />,
     },
     {
       header: m['admin.affiliates.fields.status'](),
@@ -320,14 +324,13 @@ export function AffiliateDetailDialog({
 
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <AffiliateStatusBadge status={info?.status} />
-          <Badge variant="outline">{tierLabel(info?.role)}</Badge>
           {info && (
             <span className="text-muted-foreground">
-              {m['admin.affiliates.fields.budget']()}:{' '}
-              {info.effectiveBudgetPercent}%
-              {info.budgetPercent > 0
-                ? ` (${m['admin.affiliates.budget_custom']()})`
-                : ` (${m['admin.affiliates.budget_default']()})`}
+              {m['admin.affiliates.fields.commission_percent']()}:{' '}
+              {info.effectiveCommissionPercent ?? '—'}%
+              {info.commissionPercent > 0
+                ? ` (${m['admin.affiliates.commission_custom']()})`
+                : ` (${m['admin.affiliates.commission_global']()})`}
             </span>
           )}
           {summary?.hasPendingWithdraw && (
@@ -337,7 +340,12 @@ export function AffiliateDetailDialog({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div
+          className={cn(
+            'grid grid-cols-2 gap-3',
+            cards.length > 4 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
+          )}
+        >
           {cards.map((c) => (
             <div key={c.label} className="rounded-lg border p-3">
               <p className="text-muted-foreground text-xs">{c.label}</p>
@@ -398,14 +406,7 @@ export function AffiliateDetailDialog({
                       </Badge>
                     )}
                     <span className="text-muted-foreground text-xs">
-                      {m['admin.affiliates.coupon_split']({
-                        discount: c.discountPercent,
-                        commission: Math.max(
-                          (info?.effectiveBudgetPercent ?? 0) -
-                            c.discountPercent,
-                          0
-                        ),
-                      })}
+                      -{c.discountPercent}%
                     </span>
                   </li>
                 ))}

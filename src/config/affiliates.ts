@@ -1,41 +1,62 @@
 /**
- * Affiliate program economics. Edit to fit your pricing, then redeploy.
+ * Affiliate program rules.
  *
- * Each approved affiliate has a per-order budget, a percentage of the price,
- * that they split between the buyer and themselves with their coupon codes:
- * the buyer gets `discountPercent` off, the affiliate earns
- * `budget − discountPercent` of the price as commission. Whatever the split,
- * the site keeps `100 − budget` percent, so AFFILIATE_BUDGET_MAX_PERCENT is
- * the most any order can give away.
+ * What an affiliate earns is set by an admin at Settings → Users → Affiliates
+ * (read with `getAffiliateRewardRule(configs)`); the defaults below apply
+ * until those settings are saved. A paid order belongs to an affiliate when
+ * the buyer used their coupon code, or signed up through their invite link.
  *
- * Commission is paid on the first payment of an order (one-time purchases and
- * the first period of a subscription), in the currency the buyer paid in.
- * Renewals earn nothing. A refunded order revokes its commission.
+ * - Mode: cash as a percentage of the amount paid, cash as a fixed amount per
+ *   payment, or credits granted to the affiliate's account.
+ * - Scope: the buyer's first payment only, every payment (subscription
+ *   renewals included), or the first N payments.
+ * - Coupons are a separate discount for the buyer (up to the max percent);
+ *   they don't change the affiliate's reward.
+ * - A refunded order revokes its reward (credits are taken back as far as
+ *   they are unspent).
  */
 
-export type AffiliateTier = {
-  /** Default per-order budget, % of the price. */
-  budgetPercent: number;
-  /** Smallest buyer discount a coupon may give, %. */
-  minDiscountPercent: number;
+export const AFFILIATE_REWARD_MODES = [
+  'cash_percent',
+  'cash_fixed',
+  'credits',
+] as const;
+export type AffiliateRewardMode = (typeof AFFILIATE_REWARD_MODES)[number];
+
+export const AFFILIATE_REWARD_SCOPES = ['first', 'every', 'first_n'] as const;
+export type AffiliateRewardScope = (typeof AFFILIATE_REWARD_SCOPES)[number];
+
+export type AffiliateRewardRule = {
+  mode: AffiliateRewardMode;
+  /** cash_percent: % of the amount paid (an affiliate may have their own). */
+  percent: number;
+  /** cash_fixed: per payment, minor units, by order currency. */
+  fixedUsd: number;
+  fixedCny: number;
+  /** credits: per payment, and how long they last (0 = never expire). */
+  credits: number;
+  creditsValidDays: number;
+  scope: AffiliateRewardScope;
+  /** first_n: how many of the buyer's payments earn. */
+  times: number;
+  /** Largest buyer discount an affiliate's coupon may give, %. */
+  couponMaxPercent: number;
 };
 
-// Tiers are assigned by an admin at /admin/affiliates; new affiliates start at
-// the first one. Add, rename or re-price them here (label keys:
-// `affiliates.tier.<name>` in messages/{en,zh}.json).
-export const AFFILIATE_TIERS: Record<string, AffiliateTier> = {
-  starter: { budgetPercent: 20, minDiscountPercent: 5 },
-  advanced: { budgetPercent: 30, minDiscountPercent: 10 },
-  premium: { budgetPercent: 40, minDiscountPercent: 15 },
+export const DEFAULT_AFFILIATE_REWARD_RULE: AffiliateRewardRule = {
+  mode: 'cash_percent',
+  percent: 20,
+  fixedUsd: 500, // $5
+  fixedCny: 3000, // ¥30
+  credits: 1000,
+  creditsValidDays: 0,
+  scope: 'first',
+  times: 3,
+  couponMaxPercent: 10,
 };
-
-export const DEFAULT_AFFILIATE_TIER = 'starter';
-
-/** Hard cap on any affiliate's budget, including admin overrides. */
-export const AFFILIATE_BUDGET_MAX_PERCENT = 50;
 
 /**
- * Smallest balance (minor units) that can be withdrawn, per currency.
+ * Smallest cash balance (minor units) that can be withdrawn, per currency.
  * Currencies not listed use `default`.
  */
 export const AFFILIATE_MIN_WITHDRAW: Record<string, number> = {
@@ -51,26 +72,99 @@ export const AFFILIATE_INVITE_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 /** Invite codes ride in URLs, so they are limited to URL-safe characters. */
 export const AFFILIATE_INVITE_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
 
-export function getAffiliateTier(role?: string | null): AffiliateTier {
-  return (
-    AFFILIATE_TIERS[role || DEFAULT_AFFILIATE_TIER] ||
-    AFFILIATE_TIERS[DEFAULT_AFFILIATE_TIER]
-  );
+function intSetting(
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+  scale = 1
+): number {
+  if (value === undefined || value.trim() === '') return fallback;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n * scale)));
 }
 
-/** Effective budget % of an affiliate (admin override, else tier default). */
-export function getAffiliateBudgetPercent(row: {
-  budgetPercent?: number | null;
-  role?: string | null;
-}): number {
-  const budget =
-    row.budgetPercent && row.budgetPercent > 0
-      ? row.budgetPercent
-      : getAffiliateTier(row.role).budgetPercent;
-  return Math.max(0, Math.min(budget, AFFILIATE_BUDGET_MAX_PERCENT));
+/** The admin's reward settings, validated, with defaults for unset ones. */
+export function getAffiliateRewardRule(
+  configs: Record<string, string | undefined> | undefined
+): AffiliateRewardRule {
+  const c = configs || {};
+  const d = DEFAULT_AFFILIATE_REWARD_RULE;
+  const mode = (AFFILIATE_REWARD_MODES as readonly string[]).includes(
+    c.affiliate_reward_mode || ''
+  )
+    ? (c.affiliate_reward_mode as AffiliateRewardMode)
+    : d.mode;
+  const scope = (AFFILIATE_REWARD_SCOPES as readonly string[]).includes(
+    c.affiliate_reward_scope || ''
+  )
+    ? (c.affiliate_reward_scope as AffiliateRewardScope)
+    : d.scope;
+  return {
+    mode,
+    percent: intSetting(c.affiliate_reward_percent, d.percent, 0, 100),
+    // Entered in major units (5 = $5); stored as minor units.
+    fixedUsd: intSetting(
+      c.affiliate_reward_fixed_usd,
+      d.fixedUsd,
+      0,
+      100_000_000,
+      100
+    ),
+    fixedCny: intSetting(
+      c.affiliate_reward_fixed_cny,
+      d.fixedCny,
+      0,
+      100_000_000,
+      100
+    ),
+    credits: intSetting(c.affiliate_reward_credits, d.credits, 0, 100_000_000),
+    creditsValidDays: intSetting(
+      c.affiliate_reward_credits_valid_days,
+      d.creditsValidDays,
+      0,
+      36_500
+    ),
+    scope,
+    times: intSetting(c.affiliate_reward_times, d.times, 1, 1000),
+    couponMaxPercent: intSetting(
+      c.affiliate_coupon_max_percent,
+      d.couponMaxPercent,
+      0,
+      90
+    ),
+  };
 }
 
-/** Discount for a price at a percentage, in minor units (rounded down). */
+/** Effective cash percent for one affiliate (their own, else the rule's). */
+export function getAffiliateCommissionPercent(
+  row: { commissionPercent?: number | null } | null | undefined,
+  rule: AffiliateRewardRule
+): number {
+  const own = row?.commissionPercent;
+  return own && own > 0 ? Math.min(own, 100) : rule.percent;
+}
+
+/** Whether the buyer's payment number `prior + 1` earns a reward. */
+export function paymentEarnsReward(
+  rule: AffiliateRewardRule,
+  priorPayments: number
+): boolean {
+  if (rule.scope === 'every') return true;
+  if (rule.scope === 'first_n') return priorPayments < rule.times;
+  return priorPayments === 0;
+}
+
+/** Fixed cash reward for an order currency (other currencies use USD's). */
+export function fixedRewardFor(
+  rule: AffiliateRewardRule,
+  currency: string
+): number {
+  return currency.toUpperCase() === 'CNY' ? rule.fixedCny : rule.fixedUsd;
+}
+
+/** A percentage of an amount in minor units (rounded down). */
 export function percentOf(amount: number, percent: number): number {
   return Math.floor((Math.max(0, amount) * Math.max(0, percent)) / 100);
 }

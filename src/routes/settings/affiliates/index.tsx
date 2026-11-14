@@ -17,10 +17,17 @@ import {
 import { toast } from 'sonner';
 
 import { Link } from '@/core/i18n/navigation';
+import type { AffiliateRewardRule } from '@/config/affiliates';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
+import {
+  formatCredits,
+  rewardHeadline,
+  rewardNote,
+  rewardSummary,
+} from '@/blocks/affiliate-reward-rule';
 import { DataTable, type Column } from '@/components/data-table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -57,7 +64,6 @@ import {
   formatAmounts,
   formatMoney,
   inviteLinkOf,
-  tierLabel,
   type CurrencyAmount,
 } from './-shared';
 
@@ -69,10 +75,9 @@ const PAGE_SIZE = 10;
 type AffiliateUser = {
   status: 'pending' | 'active' | 'rejected' | string;
   approved: boolean;
-  role: string;
   applyReason?: string | null;
-  budgetPercent: number;
-  minDiscountPercent: number;
+  /** cash_percent: this affiliate's rate (their own or the global one). */
+  commissionPercent: number;
   inviteCode: string | null;
   inviteCodeCount: number;
   inviteCouponCode: string | null;
@@ -85,6 +90,7 @@ type AffiliateUser = {
 type RewardDetail = {
   inviteTotal: number;
   rewardTotal: number;
+  rewardCredits: number;
   rewardAmounts: CurrencyAmount[];
   withdrawAmounts: CurrencyAmount[];
   rewardBalances: CurrencyAmount[];
@@ -107,7 +113,9 @@ type RewardRow = {
   id: string;
   transactionNo: string;
   orderNo: string | null;
+  rewardType: 'cash' | 'credits' | 'manual' | string;
   rewardAmount: number;
+  rewardCredits: number | null;
   rewardCurrency: string | null;
   rewardPercent: number | null;
   status: string;
@@ -134,6 +142,7 @@ type DashboardResponse = {
   items: unknown[];
   total: number;
   rewardDetail: RewardDetail | null;
+  rewardRule: AffiliateRewardRule;
   affiliateUser: AffiliateUser | null;
 };
 
@@ -260,7 +269,8 @@ function AffiliatesPage() {
     );
   }
 
-  const budget = affiliate.budgetPercent;
+  const rule = query.data?.rewardRule ?? null;
+  const couponMax = rule?.couponMaxPercent ?? 0;
   const inviteLink = affiliate.inviteCode
     ? inviteLinkOf(affiliate.inviteCode)
     : '';
@@ -327,13 +337,9 @@ function AffiliatesPage() {
             )}
             <p className="text-muted-foreground text-sm">
               {affiliate.inviteCouponCode
-                ? m['affiliates.link.gives_coupon']({
+                ? m['affiliates.link.gives_discount']({
                     code: affiliate.inviteCouponCode,
                     discount: affiliate.inviteCouponDiscountPercent,
-                    commission: Math.max(
-                      budget - affiliate.inviteCouponDiscountPercent,
-                      0
-                    ),
                   })
                 : m['affiliates.link.tracking_only']()}
             </p>
@@ -347,7 +353,7 @@ function AffiliatesPage() {
           </CardContent>
         </Card>
 
-        {/* Default coupon: the buyer/commission split of the budget. */}
+        {/* Default coupon: the buyer's discount (doesn't change rewards). */}
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -387,15 +393,13 @@ function AffiliatesPage() {
               ) : null}
             </div>
             <p className="text-muted-foreground text-sm">
-              {affiliate.couponCode
-                ? m['affiliates.coupon.split']({
-                    discount: affiliate.couponDiscountPercent,
-                    commission: Math.max(
-                      budget - affiliate.couponDiscountPercent,
-                      0
-                    ),
-                  })
-                : m['affiliates.coupon.empty_tip']({ budget })}
+              {couponMax <= 0
+                ? m['affiliates.coupon.disabled']()
+                : affiliate.couponCode
+                  ? m['affiliates.coupon.discount']({
+                      discount: affiliate.couponDiscountPercent,
+                    })
+                  : m['affiliates.coupon.empty_hint']({ max: couponMax })}
             </p>
             {affiliate.couponCount > 1 ? (
               <p className="text-muted-foreground text-xs">
@@ -405,20 +409,29 @@ function AffiliatesPage() {
           </CardContent>
         </Card>
 
+        {/* How you earn: the admin's reward rule, in words. */}
         <Card>
           <CardHeader>
-            <CardTitle>{m['affiliates.tier.card_title']()}</CardTitle>
+            <CardTitle>{m['affiliates.rule.card_title']()}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            <p className="text-primary text-2xl font-bold">
-              {tierLabel(affiliate.role)}
-            </p>
-            <p className="text-muted-foreground text-sm">
-              {m['affiliates.tier.budget_tip']({
-                budget,
-                min: Math.min(affiliate.minDiscountPercent, budget),
-              })}
-            </p>
+            {rule ? (
+              <>
+                <p className="text-primary text-2xl font-bold">
+                  {rewardHeadline(rule, affiliate.commissionPercent)}
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  {rewardSummary(rule, affiliate.commissionPercent)}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {[m['affiliates.rule.attribution'](), rewardNote(rule)]
+                    .filter(Boolean)
+                    .join(' ')}
+                </p>
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">—</p>
+            )}
           </CardContent>
         </Card>
 
@@ -453,6 +466,13 @@ function AffiliatesPage() {
                 withdrawn: formatAmounts(reward?.withdrawAmounts),
               })}
             </p>
+            {reward?.rewardCredits || rule?.mode === 'credits' ? (
+              <p className="text-muted-foreground text-sm">
+                {m['affiliates.earnings.credits_earned']({
+                  credits: formatCredits(reward?.rewardCredits ?? 0),
+                })}
+              </p>
+            ) : null}
             <p className="text-muted-foreground text-xs">
               {reward?.hasPendingWithdraw
                 ? m['affiliates.withdraw.pending_tip']()
@@ -775,9 +795,11 @@ function buildColumns(tab: Tab): Column<any>[] {
       {
         header: m['affiliates.table.commission'](),
         cell: (r) => (
-          <span className="font-medium">
-            {formatMoney(r.rewardAmount, r.rewardCurrency || 'USD')}
-            {r.rewardPercent ? (
+          <span className="font-medium whitespace-nowrap">
+            {r.rewardType === 'credits'
+              ? formatCredits(r.rewardCredits ?? 0)
+              : formatMoney(r.rewardAmount, r.rewardCurrency || 'USD')}
+            {r.rewardType !== 'credits' && r.rewardPercent ? (
               <span className="text-muted-foreground ml-1 text-xs">
                 ({r.rewardPercent}%)
               </span>

@@ -10,12 +10,8 @@ import { Check, Eye, Gift, Pencil, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { tDynamic } from '@/core/i18n/dynamic';
-import {
-  AFFILIATE_BUDGET_MAX_PERCENT,
-  AFFILIATE_TIERS,
-  getAffiliateTier,
-} from '@/config/affiliates';
 import { apiGet, apiPost, apiPut, type PageResult } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { useConfirm } from '@/hooks/use-confirm';
 import { DataTable, type Column } from '@/components/data-table';
@@ -60,8 +56,8 @@ import {
   REWARD_TYPES,
   RewardStatusBadge,
   RewardTypeBadge,
+  RewardValue,
   TabStrip,
-  tierLabel,
   useAffiliatePermissions,
   WITHDRAW_STATUSES,
   WithdrawStatusBadge,
@@ -77,7 +73,6 @@ const TABS = [
   'statistics',
 ] as const;
 type Tab = (typeof TABS)[number];
-const TIERS = Object.keys(AFFILIATE_TIERS);
 
 interface ReferralRow {
   id: string;
@@ -109,6 +104,7 @@ interface RewardRow {
   rewardType: string;
   rewardPercent: number;
   rewardAmount: number;
+  rewardCredits: number | null;
   rewardCurrency: string;
   status: string;
   createdAt: string;
@@ -158,7 +154,8 @@ function AffiliatesAdminPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
-  // Two filters per tab; their meaning depends on the tab (see listParams).
+  // Up to two filters per tab; their meaning depends on the tab (see
+  // listParams).
   const [filterA, setFilterA] = useState('all');
   const [filterB, setFilterB] = useState('all');
 
@@ -166,8 +163,8 @@ function AffiliatesAdminPage() {
   const [editing, setEditing] = useState<AffiliateRow | null>(null);
   const [editForm, setEditForm] = useState({
     status: 'pending',
-    role: 'starter',
-    budgetPercent: '0',
+    // Own cash commission %; empty or 0 = the global setting.
+    commissionPercent: '',
   });
   const [rewarding, setRewarding] = useState<ReferralRow | null>(null);
   const [rewardForm, setRewardForm] = useState({
@@ -208,7 +205,6 @@ function AffiliatesAdminPage() {
     };
     if (tab === 'affiliates') {
       set('status', filterA);
-      set('role', filterB);
     } else if (tab === 'referrals') {
       set('status', filterA);
     } else if (tab === 'rewards') {
@@ -249,8 +245,7 @@ function AffiliatesAdminPage() {
     mutationFn: (body: {
       id: string;
       status?: string;
-      role?: string;
-      budgetPercent?: number;
+      commissionPercent?: number;
     }) => apiPut('/api/admin/affiliates', body),
     onSuccess: () => {
       toast.success(m['admin.affiliates.toasts.saved']());
@@ -303,28 +298,24 @@ function AffiliatesAdminPage() {
   function openEdit(row: AffiliateRow) {
     setEditForm({
       status: row.status,
-      role: row.role,
-      budgetPercent: String(row.budgetPercent ?? 0),
+      commissionPercent: row.commissionPercent
+        ? String(row.commissionPercent)
+        : '',
     });
     setEditing(row);
   }
 
   function saveEdit() {
     if (!editing) return;
-    const budget = Number(editForm.budgetPercent || 0);
-    if (
-      !Number.isInteger(budget) ||
-      budget < 0 ||
-      budget > AFFILIATE_BUDGET_MAX_PERCENT
-    ) {
-      toast.error(m['admin.affiliates.errors.invalid_budget']());
+    const percent = Number(editForm.commissionPercent.trim() || 0);
+    if (!Number.isInteger(percent) || percent < 0 || percent > 100) {
+      toast.error(m['admin.affiliates.errors.invalid_percent']());
       return;
     }
     updateAffiliate.mutate({
       id: editing.id,
       status: editForm.status,
-      role: editForm.role,
-      budgetPercent: budget,
+      commissionPercent: percent,
     });
   }
 
@@ -439,19 +430,17 @@ function AffiliatesAdminPage() {
       cell: (r) => <AffiliateStatusBadge status={r.status} />,
     },
     {
-      header: m['admin.affiliates.fields.tier'](),
-      cell: (r) => <Badge variant="outline">{tierLabel(r.role)}</Badge>,
-    },
-    {
-      header: m['admin.affiliates.fields.budget'](),
+      header: m['admin.affiliates.fields.commission_percent'](),
       cell: (r) => (
         <span className="whitespace-nowrap tabular-nums">
-          {r.effectiveBudgetPercent}%
-          {r.budgetPercent > 0 && (
-            <span className="text-muted-foreground ml-1 text-xs">
-              ({m['admin.affiliates.budget_custom']()})
-            </span>
-          )}
+          {r.effectiveCommissionPercent}%
+          <span className="text-muted-foreground ml-1 text-xs">
+            (
+            {r.commissionPercent > 0
+              ? m['admin.affiliates.commission_custom']()
+              : m['admin.affiliates.commission_global']()}
+            )
+          </span>
         </span>
       ),
     },
@@ -583,7 +572,19 @@ function AffiliatesAdminPage() {
       header: m['admin.affiliates.fields.reward_amount'](),
       className: 'text-right',
       cell: (r) =>
-        r.hasReward ? (
+        r.hasReward && !r.rewardAmount ? (
+          // Credits rewards carry no cash amount.
+          <span
+            className={cn(
+              'text-xs',
+              r.rewardStatus === 'revoked'
+                ? 'text-muted-foreground line-through'
+                : 'text-emerald-700 dark:text-emerald-400'
+            )}
+          >
+            {m['admin.affiliates.reward_type.credits']()}
+          </span>
+        ) : r.hasReward ? (
           <MoneyText
             amount={r.rewardAmount}
             currency={r.rewardCurrency}
@@ -638,13 +639,8 @@ function AffiliatesAdminPage() {
       className: 'text-right',
       cell: (r) => (
         <div className="flex flex-col items-end">
-          <MoneyText
-            amount={r.rewardAmount}
-            currency={r.rewardCurrency}
-            tone={r.status === 'revoked' ? 'muted' : 'positive'}
-            strike={r.status === 'revoked'}
-          />
-          {r.rewardPercent > 0 && (
+          <RewardValue reward={r} />
+          {r.rewardType !== 'credits' && r.rewardPercent > 0 && (
             <span className="text-muted-foreground text-xs">
               {r.rewardPercent}%
             </span>
@@ -783,23 +779,15 @@ function AffiliatesAdminPage() {
   const allStatuses = m['admin.affiliates.filters.all_statuses']();
   const toolbar =
     tab === 'affiliates' ? (
-      <>
-        {filterSelect(
-          filterA,
-          setFilterA,
-          allStatuses,
-          AFFILIATE_STATUSES.map((s) => ({
-            value: s,
-            label: tDynamic(`admin.affiliates.status.${s}`),
-          }))
-        )}
-        {filterSelect(
-          filterB,
-          setFilterB,
-          m['admin.affiliates.filters.all_tiers'](),
-          TIERS.map((t) => ({ value: t, label: tierLabel(t) }))
-        )}
-      </>
+      filterSelect(
+        filterA,
+        setFilterA,
+        allStatuses,
+        AFFILIATE_STATUSES.map((s) => ({
+          value: s,
+          label: tDynamic(`admin.affiliates.status.${s}`),
+        }))
+      )
     ) : tab === 'referrals' ? (
       filterSelect(filterA, setFilterA, allStatuses, [
         { value: 'paid', label: m['admin.affiliates.paid.paid']() },
@@ -848,8 +836,6 @@ function AffiliatesAdminPage() {
           : withdrawColumns
   ) as Column<any>[];
 
-  const editTier = getAffiliateTier(editForm.role);
-
   return (
     <div className="space-y-6 p-6">
       <div>
@@ -896,7 +882,7 @@ function AffiliatesAdminPage() {
         onClose={() => setDetail(null)}
       />
 
-      {/* Review / tier / budget */}
+      {/* Review / own commission percent */}
       <Dialog
         open={!!editing}
         onOpenChange={(open) => {
@@ -947,50 +933,36 @@ function AffiliatesAdminPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>{m['admin.affiliates.fields.tier']()}</Label>
-                <Select
-                  value={editForm.role}
-                  onValueChange={(v) =>
-                    setEditForm({ ...editForm, role: v || TIERS[0] })
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TIERS.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {tierLabel(t)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="affiliate-commission">
+                  {m['admin.affiliates.fields.commission_percent']()}
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="affiliate-commission"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    step={1}
+                    className="pr-8"
+                    placeholder={m['admin.affiliates.commission_global']()}
+                    value={editForm.commissionPercent}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        commissionPercent: e.target.value,
+                      })
+                    }
+                  />
+                  <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm">
+                    %
+                  </span>
+                </div>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="affiliate-budget">
-                {m['admin.affiliates.fields.budget_percent']()}
-              </Label>
-              <Input
-                id="affiliate-budget"
-                type="number"
-                min={0}
-                max={AFFILIATE_BUDGET_MAX_PERCENT}
-                step={1}
-                value={editForm.budgetPercent}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, budgetPercent: e.target.value })
-                }
-              />
-              <p className="text-muted-foreground text-xs">
-                {m['admin.affiliates.edit.budget_tip']({
-                  tier: tierLabel(editForm.role),
-                  tier_default: editTier.budgetPercent,
-                  max: AFFILIATE_BUDGET_MAX_PERCENT,
-                  min_discount: editTier.minDiscountPercent,
-                })}
-              </p>
-            </div>
+            <p className="text-muted-foreground -mt-2 text-xs">
+              {m['admin.affiliates.edit.commission_tip']()}
+            </p>
             {editing && editing.coupons.length > 0 && (
               <div className="space-y-1.5">
                 <Label>{m['admin.affiliates.fields.coupons']()}</Label>

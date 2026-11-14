@@ -2,14 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { Gift, Link2, Share2, TicketPercent, Wallet } from 'lucide-react';
 
 import { useSession } from '@/core/auth/client';
-import { tDynamic } from '@/core/i18n/dynamic';
 import { Link } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
-import { AFFILIATE_TIERS, DEFAULT_AFFILIATE_TIER } from '@/config/affiliates';
+import type { AffiliateRewardRule } from '@/config/affiliates';
 import { apiGet } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
+import {
+  rewardHeadline,
+  rewardNote,
+  rewardScopeText,
+} from '@/blocks/affiliate-reward-rule';
 import {
   Accordion,
   AccordionContent,
@@ -26,15 +30,9 @@ type AffiliateStatus = {
   enabled: boolean;
   isMember: boolean;
   status: string | null;
+  /** What affiliates earn; null while the program is off. */
+  rule: AffiliateRewardRule | null;
 };
-
-// Label from `affiliates.tier.<name>` (shared with the dashboards), or the
-// capitalized config name when a project adds a tier without a label.
-function tierLabel(name: string) {
-  const key = `affiliates.tier.${name}`;
-  const label = tDynamic(key);
-  return label === key ? name.charAt(0).toUpperCase() + name.slice(1) : label;
-}
 
 // /affiliates: the public pitch for the affiliate program.
 export function AffiliatesLanding() {
@@ -103,6 +101,10 @@ export function AffiliatesLanding() {
       a: m['landing.affiliates.faq_split_a'](),
     },
     {
+      q: m['landing.affiliates.faq_coupon_q'](),
+      a: m['landing.affiliates.faq_coupon_a'](),
+    },
+    {
       q: m['landing.affiliates.faq_renewals_q'](),
       a: m['landing.affiliates.faq_renewals_a'](),
     },
@@ -116,7 +118,41 @@ export function AffiliatesLanding() {
     },
   ];
 
-  const tiers = Object.entries(AFFILIATE_TIERS);
+  const rule = statusQuery.data?.rule ?? null;
+  // What an affiliate earns, from the admin's rule.
+  const earnCards = rule
+    ? [
+        {
+          label: m['landing.affiliates.earn_reward'](),
+          value: rewardHeadline(rule),
+          note:
+            rule.mode === 'cash_percent'
+              ? m['landing.affiliates.earn_reward_percent']()
+              : rule.mode === 'cash_fixed'
+                ? m['landing.affiliates.earn_reward_fixed']()
+                : m['landing.affiliates.earn_reward_credits'](),
+          extra: rewardNote(rule),
+        },
+        {
+          label: m['landing.affiliates.earn_scope'](),
+          value: rewardScopeText(rule),
+          note: m['landing.affiliates.earn_scope_note'](),
+          extra: '',
+        },
+        ...(rule.couponMaxPercent > 0
+          ? [
+              {
+                label: m['landing.affiliates.earn_coupon'](),
+                value: m['landing.affiliates.earn_coupon_value']({
+                  max: rule.couponMaxPercent,
+                }),
+                note: m['landing.affiliates.earn_coupon_note'](),
+                extra: '',
+              },
+            ]
+          : []),
+      ]
+    : [];
   const leaders = leaderboardQuery.data?.items ?? [];
 
   const cta = (
@@ -172,59 +208,57 @@ export function AffiliatesLanding() {
             </div>
           </section>
 
-          {/* Tiers */}
-          <section className="border-border border-t px-4 py-20">
-            <div className="mx-auto max-w-5xl">
-              <div className="mx-auto max-w-2xl text-center">
-                <h2 className="font-serif text-3xl font-normal tracking-tight sm:text-4xl">
-                  {m['landing.affiliates.tiers_title']()}
-                </h2>
-                <p className="text-muted-foreground mt-4 text-balance">
-                  {m['landing.affiliates.tiers_desc']()}
-                </p>
-              </div>
-              <div
-                className={cn(
-                  'mx-auto mt-12 grid gap-4',
-                  tiers.length >= 3
-                    ? 'sm:grid-cols-3'
-                    : tiers.length === 2
-                      ? 'max-w-3xl sm:grid-cols-2'
-                      : 'max-w-sm'
-                )}
-              >
-                {tiers.map(([name, tier], i) => (
-                  <div
-                    key={name}
-                    className={cn(
-                      'flex flex-col items-center rounded-2xl border px-6 py-8 text-center',
-                      i === tiers.length - 1 &&
-                        tiers.length > 1 &&
-                        'bg-card ring-foreground/10 shadow-md ring-1'
-                    )}
-                  >
-                    <p className="text-sm font-medium">{tierLabel(name)}</p>
-                    <p className="mt-3 font-serif text-5xl tracking-tight">
-                      {tier.budgetPercent}%
-                    </p>
-                    <p className="text-muted-foreground mt-2 text-sm">
-                      {m['landing.affiliates.tier_budget']()}
-                    </p>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      {m['landing.affiliates.tier_min_discount']({
-                        min: tier.minDiscountPercent,
-                      })}
-                    </p>
-                    {name === DEFAULT_AFFILIATE_TIER && (
-                      <p className="text-primary mt-3 text-xs font-medium">
-                        {m['landing.affiliates.tier_default']()}
+          {/* What you earn — from the admin's reward rule */}
+          {earnCards.length > 0 && (
+            <section className="border-border border-t px-4 py-20">
+              <div className="mx-auto max-w-5xl">
+                <div className="mx-auto max-w-2xl text-center">
+                  <h2 className="font-serif text-3xl font-normal tracking-tight sm:text-4xl">
+                    {m['landing.affiliates.earn_title']()}
+                  </h2>
+                  <p className="text-muted-foreground mt-4 text-balance">
+                    {m['landing.affiliates.earn_desc']()}
+                  </p>
+                </div>
+                <div
+                  className={cn(
+                    'mx-auto mt-12 grid gap-4',
+                    earnCards.length >= 3
+                      ? 'sm:grid-cols-3'
+                      : 'max-w-3xl sm:grid-cols-2'
+                  )}
+                >
+                  {earnCards.map((card, i) => (
+                    <div
+                      key={card.label}
+                      className={cn(
+                        'flex flex-col items-center rounded-2xl border px-6 py-8 text-center',
+                        i === 0 && 'bg-card ring-foreground/10 shadow-md ring-1'
+                      )}
+                    >
+                      <p className="text-sm font-medium">{card.label}</p>
+                      <p
+                        className={cn(
+                          'mt-3 font-serif tracking-tight text-balance',
+                          i === 0 ? 'text-5xl' : 'text-2xl sm:text-3xl'
+                        )}
+                      >
+                        {card.value}
                       </p>
-                    )}
-                  </div>
-                ))}
+                      <p className="text-muted-foreground mt-2 text-sm">
+                        {card.note}
+                      </p>
+                      {card.extra ? (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          {card.extra}
+                        </p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* Leaderboard — hidden until someone has invited a buyer */}
           {leaders.length > 0 && (

@@ -636,21 +636,20 @@ export const adminOperations: AdminOperation[] = [
   ),
   op(
     'affiliates_list',
-    'List affiliates (referral program members) with their tier, budget, invite links and coupon codes. status=pending is the application queue. Search matches email, name, user id, invite link or coupon code.',
+    'List affiliates (referral program members) with their own commission percent, invite links and coupon codes. status=pending is the application queue. Search matches email, name, user id, invite link or coupon code.',
     'affiliates.read',
     'GET',
     'affiliates',
     z
       .object({
         ...search,
-        role: short.optional(),
         status: z.enum(['pending', 'active', 'rejected']).optional(),
       })
       .strict()
   ),
   op(
     'affiliates_update',
-    "Review an affiliate application (status active approves, rejected declines) or change an affiliate's tier (role) or per-order budget percent (0 = tier default). The budget is split between the buyer's discount and the affiliate's commission.",
+    "Review an affiliate application (status active approves, rejected declines) or set an affiliate's own cash commission percent (0 = the global setting; used when rewards are cash as a percentage).",
     'affiliates.write',
     'PUT',
     'affiliates',
@@ -658,8 +657,7 @@ export const adminOperations: AdminOperation[] = [
       .object({
         id,
         status: z.enum(['pending', 'active', 'rejected']).optional(),
-        role: short.optional(),
-        budgetPercent: z.number().int().min(0).max(100).optional(),
+        commissionPercent: z.number().int().min(0).max(100).optional(),
       })
       .strict()
   ),
@@ -696,7 +694,7 @@ export const adminOperations: AdminOperation[] = [
     z
       .object({
         ...search,
-        rewardType: z.enum(['coupon', 'manual']).optional(),
+        rewardType: z.enum(['cash', 'credits', 'manual']).optional(),
         status: z.enum(['active', 'revoked']).optional(),
       })
       .strict()

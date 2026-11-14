@@ -29,19 +29,6 @@ export function formatAmounts(list?: CurrencyAmount[] | null) {
     .join(' + ');
 }
 
-export function tierLabel(role?: string | null) {
-  switch (role || 'starter') {
-    case 'starter':
-      return m['affiliates.tier.starter']();
-    case 'advanced':
-      return m['affiliates.tier.advanced']();
-    case 'premium':
-      return m['affiliates.tier.premium']();
-    default:
-      return role || '';
-  }
-}
-
 /** The shareable URL of an invite code. */
 export function inviteLinkOf(code: string) {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';

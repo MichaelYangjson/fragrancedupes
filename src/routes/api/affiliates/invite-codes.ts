@@ -26,7 +26,7 @@ async function GET({ request }: { request: Request }) {
     ]);
     return respData({
       affiliate: affiliate
-        ? { role: affiliate.role, approved: isAffiliateApproved(affiliate) }
+        ? { approved: isAffiliateApproved(affiliate) }
         : null,
       inviteCodes,
       coupons: coupons.map((coupon) => ({

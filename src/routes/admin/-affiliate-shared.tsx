@@ -5,6 +5,7 @@ import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { useUserPermissions } from '@/hooks/use-user-permissions';
+import { formatCredits } from '@/blocks/affiliate-reward-rule';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 
@@ -12,7 +13,7 @@ export type CurrencyAmount = { currency: string; amount: number };
 
 export const AFFILIATE_STATUSES = ['pending', 'active', 'rejected'] as const;
 export const WITHDRAW_STATUSES = ['pending', 'success', 'rejected'] as const;
-export const REWARD_TYPES = ['coupon', 'manual'] as const;
+export const REWARD_TYPES = ['cash', 'credits', 'manual'] as const;
 export const REWARD_STATUSES = ['active', 'revoked'] as const;
 
 /**
@@ -80,6 +81,42 @@ export function MoneyText({
   );
 }
 
+/** A reward's value: credits for credits rewards, else money. */
+export function RewardValue({
+  reward,
+}: {
+  reward: {
+    rewardType?: string | null;
+    rewardAmount?: number | null;
+    rewardCredits?: number | null;
+    rewardCurrency?: string | null;
+    status?: string | null;
+  };
+}) {
+  const revoked = reward.status === 'revoked';
+  if (reward.rewardType === 'credits')
+    return (
+      <span
+        className={cn(
+          'whitespace-nowrap tabular-nums',
+          revoked
+            ? 'text-muted-foreground line-through'
+            : 'text-emerald-700 dark:text-emerald-400'
+        )}
+      >
+        {formatCredits(reward.rewardCredits ?? 0)}
+      </span>
+    );
+  return (
+    <MoneyText
+      amount={reward.rewardAmount}
+      currency={reward.rewardCurrency}
+      tone={revoked ? 'muted' : 'positive'}
+      strike={revoked}
+    />
+  );
+}
+
 /**
  * Write controls follow the admin.affiliates.* permission codes. When the
  * permission summary doesn't list codes, the controls show and the API (which
@@ -101,9 +138,8 @@ const KNOWN_ERRORS = [
   'reward_exists',
   'no_paid_order',
   'invalid_amount',
-  'invalid_budget',
+  'invalid_percent',
   'invalid_status',
-  'invalid_role',
   'not_found',
   'invite_not_found',
   'inviter_not_found',
@@ -116,10 +152,6 @@ export function affiliateErrorMessage(error: unknown) {
   if (KNOWN_ERRORS.includes(message))
     return tDynamic(`admin.affiliates.errors.${message}`);
   return message || m['admin.affiliates.toasts.save_failed']();
-}
-
-export function tierLabel(role?: string | null) {
-  return role ? tDynamic(`affiliates.tier.${role}`) : '—';
 }
 
 export function AffiliateStatusBadge({ status }: { status?: string | null }) {

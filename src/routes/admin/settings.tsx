@@ -536,7 +536,7 @@ function SettingField({
           <SelectContent>
             {setting.options.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
+                {optionLabel(setting.name, opt)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -588,3 +588,10 @@ function SettingField({
 export const Route = createFileRoute('/admin/settings')({
   component: AdminSettingsPage,
 });
+
+/** A select option's label: `admin.settings.options.<field>.<value>` if set. */
+function optionLabel(field: string, opt: { label: string; value: string }) {
+  const key = `admin.settings.options.${field}.${opt.value}`;
+  const text = tDynamic(key);
+  return text === key ? opt.label : text;
+}

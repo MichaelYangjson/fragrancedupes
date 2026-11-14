@@ -1,10 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { affiliateRouteUser } from '@/server/affiliates';
 
-import {
-  getAffiliateBudgetPercent,
-  getAffiliateTier,
-} from '@/config/affiliates';
+import { getAffiliateCommissionPercent } from '@/config/affiliates';
 import {
   ensureDefaultInviteCode,
   findAffiliateUserByUserId,
@@ -12,6 +9,7 @@ import {
   getInvites,
   getInvitesCount,
   getRewardDetail,
+  getRewardRule,
   getRewards,
   getRewardsCount,
   getWithdraws,
@@ -44,7 +42,8 @@ async function GET({ request }: { request: Request }) {
     const approved = isAffiliateApproved(affiliate);
     if (approved) await ensureDefaultInviteCode(userId);
 
-    const [rewardDetail, coupons, inviteCodes] = await Promise.all([
+    const [rule, rewardDetail, coupons, inviteCodes] = await Promise.all([
+      getRewardRule(),
       getRewardDetail({ userId }),
       approved ? listAffiliateCoupons({ userId }) : [],
       approved ? listInviteCodes({ userId }) : [],
@@ -82,15 +81,14 @@ async function GET({ request }: { request: Request }) {
       items,
       total,
       rewardDetail,
+      rewardRule: rule,
       affiliateUser: affiliate
         ? {
             status: affiliate.status,
             approved,
-            role: affiliate.role,
             applyReason: affiliate.applyReason,
-            budgetPercent: getAffiliateBudgetPercent(affiliate),
-            minDiscountPercent: getAffiliateTier(affiliate.role)
-              .minDiscountPercent,
+            // cash_percent: this affiliate's rate (their own or the rule's).
+            commissionPercent: getAffiliateCommissionPercent(affiliate, rule),
             inviteCode: defaultInviteCode?.code ?? null,
             inviteCodeCount: inviteCodes.length,
             inviteCouponCode: inviteCoupon?.couponCode ?? null,

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 // Isolated SQLite database; no application modules load before the env is set.
 const directory = await mkdtemp(join(tmpdir(), 'shipany-affiliates-test-'));
@@ -32,25 +32,31 @@ const { db } = await import('../src/core/db');
 const schema = await import('../src/config/db/schema');
 const { settleCheckoutOrder, refundOrder } =
   await import('../src/modules/payment/service');
+const { saveConfigs } = await import('../src/modules/config/service');
 const affiliates = await import('../src/modules/affiliates/service');
 
-const { affiliateReward, affiliateWithdraw, order, user } = schema;
+const {
+  affiliateInvite,
+  affiliateReward,
+  affiliateWithdraw,
+  credit,
+  order,
+  user,
+} = schema;
 
 after(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-// aff: an approved affiliate (starter tier: 20% budget, min 5% discount).
-// buyer / buyer2: customers. pending: an affiliate still under review.
+// aff: an approved affiliate. pending: an affiliate still under review.
 before(async () => {
   await db()
     .insert(user)
-    .values([
-      { id: 'aff', name: 'Affiliate', email: 'aff@example.test' },
-      { id: 'buyer', name: 'Buyer', email: 'buyer@example.test' },
-      { id: 'buyer2', name: 'Buyer Two', email: 'buyer2@example.test' },
-      { id: 'pending', name: 'Pending', email: 'pending@example.test' },
-    ]);
+    .values(
+      ['aff', 'pending', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7'].map(
+        (id) => ({ id, name: id, email: `${id}@example.test` })
+      )
+    );
   await affiliates.applyAffiliate({
     userId: 'aff',
     userEmail: 'aff@example.test',
@@ -64,15 +70,43 @@ before(async () => {
   });
 });
 
+/** Admin settings → reward rule. Unset keys fall back to the defaults. */
+async function setRule(values: Record<string, string>) {
+  await saveConfigs({
+    affiliate_reward_mode: '',
+    affiliate_reward_percent: '',
+    affiliate_reward_fixed_usd: '',
+    affiliate_reward_fixed_cny: '',
+    affiliate_reward_credits: '',
+    affiliate_reward_credits_valid_days: '',
+    affiliate_reward_scope: '',
+    affiliate_reward_times: '',
+    affiliate_coupon_max_percent: '',
+    ...values,
+  });
+}
+
+async function invite(buyer: string) {
+  const [link] = await affiliates.listInviteCodes({ userId: 'aff' });
+  await affiliates.handleInviteNewUser({
+    newUserId: buyer,
+    inviteCode: link.code,
+  });
+}
+
 let seq = 0;
-async function createdOrder(values: Partial<typeof order.$inferInsert>) {
+/** Create an order and settle it as paid; returns its orderNo. */
+async function pay(
+  userId: string,
+  values: Partial<typeof order.$inferInsert> = {}
+) {
   const orderNo = `ORD-${++seq}`;
   await db()
     .insert(order)
     .values({
       id: orderNo,
       orderNo,
-      userId: 'buyer',
+      userId,
       status: 'created',
       amount: 9000,
       currency: 'usd',
@@ -86,172 +120,122 @@ async function createdOrder(values: Partial<typeof order.$inferInsert>) {
     .select()
     .from(order)
     .where(eq(order.orderNo, orderNo));
-  return row;
-}
-
-function paidSession(sessionId: string) {
-  return {
+  const session = {
     paymentStatus: 'paid',
-    paymentResult: { id: sessionId },
+    paymentResult: { id: row.paymentSessionId },
     // A Stripe-reported discount must not replace the recorded coupon.
     paymentInfo: { paidAt: new Date(), discountCode: 'STRIPE_PROMO' },
   };
+  // Webhook + callback racing: settles once.
+  await settleCheckoutOrder(row, session, 'stripe');
+  await settleCheckoutOrder(row, session, 'stripe');
+  return orderNo;
 }
 
-async function rewardsFor(orderNo: string) {
-  return db()
+async function rewardOf(orderNo: string) {
+  const rows = await db()
     .select()
     .from(affiliateReward)
     .where(eq(affiliateReward.orderNo, orderNo));
+  assert.ok(rows.length <= 1, 'at most one reward per order');
+  return rows[0];
 }
 
-test('coupons: owner can create one; the discount stays inside the budget', async () => {
-  assert.deepEqual(
-    await affiliates.createCoupon({
-      userId: 'aff',
-      couponCode: 'save10',
-      discountPercent: 30,
-    }),
-    { ok: false, error: 'invalid_discount' },
-    'above the 20% budget'
-  );
-  assert.deepEqual(
-    await affiliates.createCoupon({
-      userId: 'aff',
-      couponCode: 'save10',
-      discountPercent: 2,
-    }),
-    { ok: false, error: 'invalid_discount' },
-    'below the tier minimum'
-  );
-  assert.deepEqual(
-    await affiliates.createCoupon({
-      userId: 'aff',
-      couponCode: 'save10',
-      discountPercent: 10,
-    }),
-    { ok: true }
-  );
-  assert.deepEqual(
-    await affiliates.createCoupon({
-      userId: 'pending',
-      couponCode: 'nope',
-      discountPercent: 10,
-    }),
-    { ok: false, error: 'not_approved' }
-  );
+async function cashBalance() {
+  const detail = await affiliates.getRewardDetail({ userId: 'aff' });
+  return detail.rewardBalances.find((b) => b.currency === 'USD')?.amount ?? 0;
+}
+
+test('coupons: discount from 1% up to the admin max; never your own', async () => {
+  await setRule({}); // max 10%
+  const create = (couponCode: string, discountPercent: number) =>
+    affiliates.createCoupon({ userId: 'aff', couponCode, discountPercent });
+  assert.equal((await create('save11', 11)).error, 'invalid_discount');
+  assert.equal((await create('save0', 0)).error, 'invalid_discount');
+  assert.deepEqual(await create('save10', 10), { ok: true });
+  const notApproved = await affiliates.createCoupon({
+    userId: 'pending',
+    couponCode: 'nope',
+    discountPercent: 5,
+  });
+  assert.equal(notApproved.error, 'not_approved');
 
   const valid = await affiliates.validateCouponForPurchase({
     couponCode: 'Save10',
-    buyerUserId: 'buyer',
+    buyerUserId: 'b1',
   });
-  assert.equal(valid.ok, true);
   assert.equal(valid.couponCode, 'SAVE10');
   assert.equal(valid.discountPercent, 10);
-  assert.equal(valid.commissionPercent, 10);
-
   const own = await affiliates.validateCouponForPurchase({
     couponCode: 'SAVE10',
     buyerUserId: 'aff',
   });
   assert.equal(own.error, 'own_code');
+
+  // Lowering the cap later caps existing coupons too.
+  await setRule({ affiliate_coupon_max_percent: '5' });
+  const capped = await affiliates.validateCouponForPurchase({
+    couponCode: 'SAVE10',
+  });
+  assert.equal(capped.discountPercent, 5);
+  await setRule({});
 });
 
-test('a paid coupon order pays the commission once, from the recorded coupon', async () => {
-  // $100 price, 10% off → charged $90; budget 20% of $100 = $20 → $10 commission.
-  const row = await createdOrder({
+test('default rule: 20% cash on the buyer’s first payment only', async () => {
+  const first = await pay('b1', {
     amount: 9000,
     discountCode: 'SAVE10',
     discountAmount: 1000,
-    discountCurrency: 'usd',
   });
-  for (let i = 0; i < 3; i++)
-    await settleCheckoutOrder(
-      row,
-      paidSession(row.paymentSessionId!),
-      'stripe'
-    );
-
-  const rewards = await rewardsFor(row.orderNo);
-  assert.equal(rewards.length, 1);
-  assert.equal(rewards[0].userId, 'aff');
-  assert.equal(rewards[0].rewardAmount, 1000);
-  assert.equal(rewards[0].rewardCurrency, 'USD');
-  assert.equal(rewards[0].status, 'active');
-
+  const reward = await rewardOf(first);
+  assert.equal(reward.userId, 'aff');
+  assert.equal(reward.rewardType, 'cash');
+  assert.equal(reward.rewardAmount, 1800, '20% of the $90 paid');
+  assert.equal(reward.rewardCurrency, 'USD');
+  assert.equal(reward.rewardScene, 'first_payment');
   const [paid] = await db()
     .select()
     .from(order)
-    .where(eq(order.orderNo, row.orderNo));
-  assert.equal(paid.status, 'paid');
-  assert.equal(paid.discountCode, 'SAVE10');
+    .where(eq(order.orderNo, first));
+  assert.equal(paid.discountCode, 'SAVE10', 'recorded coupon kept');
+
+  const second = await pay('b1', { discountCode: 'SAVE10' });
+  assert.equal(await rewardOf(second), undefined, 'first payment only');
+
+  // The affiliate's own purchase with their code earns nothing.
+  const own = await pay('aff', { discountCode: 'SAVE10' });
+  assert.equal(await rewardOf(own), undefined);
 });
 
-test('orders without an affiliate coupon earn nothing', async () => {
-  const plain = await createdOrder({ amount: 9000 });
-  await settleCheckoutOrder(
-    plain,
-    paidSession(plain.paymentSessionId!),
-    'stripe'
-  );
-  assert.equal((await rewardsFor(plain.orderNo)).length, 0);
-
-  // The affiliate buying with their own code (should be refused at checkout).
-  const self = await createdOrder({
-    userId: 'aff',
-    discountCode: 'SAVE10',
-    discountAmount: 1000,
-  });
-  await settleCheckoutOrder(
-    self,
-    paidSession(self.paymentSessionId!),
-    'stripe'
-  );
-  assert.equal((await rewardsFor(self.orderNo)).length, 0);
-});
-
-test('invites: recorded once, never self-invites; links pick the coupon', async () => {
+test('invites: recorded once; invited buyers earn without a coupon', async () => {
   const [link] = await affiliates.listInviteCodes({ userId: 'aff' });
-  assert.ok(link, 'approval creates a default invite link');
-  assert.equal(link.isDefault, true);
-
+  assert.ok(link?.isDefault, 'approval creates a default invite link');
   await affiliates.handleInviteNewUser({
     newUserId: 'aff',
     inviteCode: link.code,
   });
-  await affiliates.handleInviteNewUser({
-    newUserId: 'buyer2',
-    inviteCode: link.code,
-  });
-  await affiliates.handleInviteNewUser({
-    newUserId: 'buyer2',
-    inviteCode: link.code,
-  });
-  assert.equal(
-    await affiliates.getInvitesCount({ userId: 'aff' }),
-    1,
-    'one relationship for buyer2, none for the affiliate'
-  );
+  await invite('b2');
+  await invite('b2');
+  assert.equal(await affiliates.getInvitesCount({ userId: 'aff' }), 1);
 
+  // The link offers the default coupon; 'none' offers none...
   const referral = await affiliates.getReferralCouponForPurchase({
-    buyerUserId: 'buyer2',
+    buyerUserId: 'b2',
   });
   assert.equal(referral?.couponCode, 'SAVE10');
-
-  // A tracking-only link gives no coupon.
   await affiliates.updateInviteCode({
     userId: 'aff',
     id: link.id,
     couponMode: 'none',
   });
   assert.equal(
-    await affiliates.getReferralCouponForPurchase({ buyerUserId: 'buyer2' }),
-    null
-  );
-  assert.equal(
     await affiliates.getInviteLinkCouponForPurchase({ inviteCode: link.code }),
     null
   );
+
+  // ...but the referral still earns.
+  const orderNo = await pay('b2', { amount: 5000 });
+  assert.equal((await rewardOf(orderNo))?.rewardAmount, 1000);
   await affiliates.updateInviteCode({
     userId: 'aff',
     id: link.id,
@@ -259,54 +243,122 @@ test('invites: recorded once, never self-invites; links pick the coupon', async 
   });
 });
 
-test('a refund revokes the commission and lowers the balance', async () => {
-  const row = await createdOrder({
-    amount: 9000,
-    discountCode: 'SAVE10',
-    discountAmount: 1000,
+test('fixed cash for the first N payments, per currency', async () => {
+  await setRule({
+    affiliate_reward_mode: 'cash_fixed',
+    affiliate_reward_fixed_usd: '5',
+    affiliate_reward_fixed_cny: '30',
+    affiliate_reward_scope: 'first_n',
+    affiliate_reward_times: '2',
   });
-  await settleCheckoutOrder(row, paidSession(row.paymentSessionId!), 'stripe');
-  const before = await affiliates.getRewardDetail({ userId: 'aff' });
-  assert.equal(before.rewardBalances[0].amount, 2000);
+  await invite('b3');
+  const usd = await pay('b3');
+  const cny = await pay('b3', { amount: 50000, currency: 'cny' });
+  const third = await pay('b3');
+  assert.equal((await rewardOf(usd))?.rewardAmount, 500);
+  const cnyReward = await rewardOf(cny);
+  assert.equal(cnyReward?.rewardAmount, 3000);
+  assert.equal(cnyReward?.rewardCurrency, 'CNY');
+  assert.equal(cnyReward?.rewardScene, 'repeat_payment');
+  assert.equal(await rewardOf(third), undefined, 'only the first 2');
 
-  // paymentAmount 0: nothing to refund at the provider, only the bookkeeping.
+  // Never more than the order paid.
+  await invite('b6');
+  const small = await pay('b6', { amount: 300 });
+  assert.equal((await rewardOf(small))?.rewardAmount, 300);
+});
+
+test('credits on every payment, renewals included; a refund takes them back', async () => {
+  await setRule({
+    affiliate_reward_mode: 'credits',
+    affiliate_reward_credits: '100',
+    affiliate_reward_scope: 'every',
+  });
+  await invite('b4');
+  const orderNo = await pay('b4', { amount: 2900 });
+  const reward = await rewardOf(orderNo);
+  assert.equal(reward?.rewardType, 'credits');
+  assert.equal(reward?.rewardCredits, 100);
+  assert.equal(reward?.rewardAmount, 0);
+  const [grant] = await db()
+    .select()
+    .from(credit)
+    .where(and(eq(credit.userId, 'aff'), eq(credit.orderNo, orderNo)));
+  assert.equal(grant.remainingCredits, 100);
+  assert.equal(grant.transactionNo, `aff_${orderNo}`);
+
+  // A renewal of a subscription that started with the affiliate's coupon
+  // belongs to the coupon's owner (b5 was never invited).
+  const start = await pay('b5', { paymentType: 'subscription' });
+  await db()
+    .update(order)
+    .set({ subscriptionNo: 'SUB-1', discountCode: 'SAVE10' })
+    .where(eq(order.orderNo, start));
+  const renewal = await affiliates.planAffiliateReward({
+    userId: 'b5',
+    orderNo: 'SUB-1-renewal',
+    amount: 2900,
+    currency: 'usd',
+    paymentType: 'renew',
+    subscriptionNo: 'SUB-1',
+  });
+  assert.equal(renewal?.credits?.userId, 'aff');
+  assert.equal(renewal?.credits?.amount, 100);
+
+  // Refund: the reward is revoked and the unspent credits deducted.
+  await db()
+    .update(order)
+    .set({ paymentAmount: 0 }) // nothing to refund at the provider
+    .where(eq(order.orderNo, orderNo));
+  await refundOrder({ orderNo, operatorId: 'admin' });
+  assert.equal((await rewardOf(orderNo))?.status, 'revoked');
+  const [afterRefund] = await db()
+    .select()
+    .from(credit)
+    .where(eq(credit.id, grant.id));
+  assert.equal(afterRefund.remainingCredits, 0);
+});
+
+test('a refund revokes a cash reward and lowers the balance', async () => {
+  await setRule({ affiliate_reward_scope: 'every' });
+  const before = await cashBalance();
+  const orderNo = await pay('b1', {
+    amount: 10000,
+    discountCode: 'SAVE10', // b1 isn't invited: the coupon attributes it
+  });
+  assert.equal(await cashBalance(), before + 2000);
   await db()
     .update(order)
     .set({ paymentAmount: 0 })
-    .where(eq(order.orderNo, row.orderNo));
-  await refundOrder({ orderNo: row.orderNo, operatorId: 'admin' });
-
-  const [reward] = await rewardsFor(row.orderNo);
-  assert.equal(reward.status, 'revoked');
-  const afterRefund = await affiliates.getRewardDetail({ userId: 'aff' });
-  assert.equal(afterRefund.rewardBalances[0].amount, 1000);
+    .where(eq(order.orderNo, orderNo));
+  await refundOrder({ orderNo, operatorId: 'admin' });
+  assert.equal((await rewardOf(orderNo))?.status, 'revoked');
+  assert.equal(await cashBalance(), before);
 });
 
-test('withdrawals: minimum, one pending at a time, never above the balance', async () => {
-  // $10 balance is below the $50 minimum.
-  assert.deepEqual(
-    await affiliates.createWithdraw({ userId: 'aff', description: 'paypal' }),
-    { ok: false, error: 'no_balance' }
-  );
+test('an affiliate’s own percent overrides the setting', async () => {
+  const affiliate = await affiliates.findAffiliateUserByUserId('aff');
+  const tooHigh = await affiliates.updateAffiliateUser(affiliate!.id, {
+    commissionPercent: 120,
+  });
+  assert.equal(tooHigh.error, 'invalid_percent');
+  await affiliates.updateAffiliateUser(affiliate!.id, {
+    commissionPercent: 50,
+  });
+  const orderNo = await pay('b1', {
+    amount: 10000,
+    discountCode: 'SAVE10', // b1 isn't invited: the coupon attributes it
+  });
+  assert.equal((await rewardOf(orderNo))?.rewardAmount, 5000);
+  await affiliates.updateAffiliateUser(affiliate!.id, {
+    commissionPercent: 0,
+  });
+});
 
-  // Two more $300 coupon orders: 20% budget = $60 − $30 discount → +$30 each,
-  // so $10 + $60 = $70.
-  for (let i = 0; i < 2; i++) {
-    const row = await createdOrder({
-      amount: 27000,
-      discountCode: 'SAVE10',
-      discountAmount: 3000,
-    });
-    await settleCheckoutOrder(
-      row,
-      paidSession(row.paymentSessionId!),
-      'stripe'
-    );
-  }
-  const detail = await affiliates.getRewardDetail({ userId: 'aff' });
-  assert.equal(detail.rewardBalances[0].amount, 7000);
+test('withdrawals: one pending at a time, never above the balance', async () => {
+  // USD: 1800 + 1000 + 500 + 300 + 5000 (refunded rewards excluded).
+  assert.equal(await cashBalance(), 8600);
 
-  // Concurrent requests: exactly one goes through.
   const results = await Promise.all([
     affiliates.createWithdraw({ userId: 'aff', description: 'paypal' }),
     affiliates.createWithdraw({ userId: 'aff', description: 'paypal' }),
@@ -316,16 +368,17 @@ test('withdrawals: minimum, one pending at a time, never above the balance', asy
     .select()
     .from(affiliateWithdraw)
     .where(eq(affiliateWithdraw.userId, 'aff'));
+  // ¥30 is below the CNY minimum, so only USD is requested.
   assert.equal(pending.length, 1);
-  assert.equal(pending[0].amount, 7000);
+  assert.equal(pending[0].amount, 8600);
   assert.equal(pending[0].currency, 'USD');
-  assert.equal(
-    (await affiliates.getRewardDetail({ userId: 'aff' })).rewardBalances.length,
-    0,
-    'the pending request reserves the balance'
-  );
+  assert.equal(await cashBalance(), 0, 'pending reserves the balance');
+  const again = await affiliates.createWithdraw({
+    userId: 'aff',
+    description: 'x',
+  });
+  assert.equal(again.error, 'pending_exists');
 
-  // Rejecting returns it; a settled request can't change status again.
   assert.deepEqual(
     await affiliates.updateAffiliateWithdraw(pending[0].id, {
       status: 'rejected',
@@ -333,74 +386,43 @@ test('withdrawals: minimum, one pending at a time, never above the balance', asy
     }),
     { ok: true }
   );
-  assert.deepEqual(
-    await affiliates.updateAffiliateWithdraw(pending[0].id, {
-      status: 'success',
-    }),
-    { ok: false, error: 'already_processed' }
-  );
-  assert.equal(
-    (await affiliates.getRewardDetail({ userId: 'aff' })).rewardBalances[0]
-      .amount,
-    7000
-  );
+  const flip = await affiliates.updateAffiliateWithdraw(pending[0].id, {
+    status: 'success',
+  });
+  assert.equal(flip.error, 'already_processed');
+  assert.equal(await cashBalance(), 8600, 'rejected returns the balance');
 });
 
-test('a manual reward and the automatic one share a key: one per order', async () => {
-  // buyer2 (invited) paid without a coupon.
-  const row = await createdOrder({ userId: 'buyer2', amount: 5000 });
-  await settleCheckoutOrder(row, paidSession(row.paymentSessionId!), 'stripe');
-  const [invite] = await db()
+test('a manual reward shares the order’s key: one per order', async () => {
+  await setRule({
+    affiliate_reward_mode: 'credits',
+    affiliate_reward_credits: '0', // the automatic reward pays nothing
+  });
+  await invite('b7');
+  const orderNo = await pay('b7', { amount: 5000 });
+  assert.equal(await rewardOf(orderNo), undefined);
+  const [row] = await db()
     .select()
-    .from(schema.affiliateInvite)
-    .where(eq(schema.affiliateInvite.inviteUserId, 'buyer2'));
+    .from(affiliateInvite)
+    .where(eq(affiliateInvite.inviteUserId, 'b7'));
 
-  assert.deepEqual(
-    await affiliates.createRewardForInvite(invite.id, {
-      rewardType: 'fixed',
-      amount: 6000,
-    }),
-    { ok: false, error: 'invalid_amount' },
-    'more than the order paid'
+  const grant = (
+    data: Parameters<typeof affiliates.createRewardForInvite>[1]
+  ) => affiliates.createRewardForInvite(row.id, data);
+  assert.equal(
+    (await grant({ rewardType: 'fixed', amount: 6000 })).error,
+    'invalid_amount'
   );
-  assert.deepEqual(
-    await affiliates.createRewardForInvite(invite.id, {
-      rewardType: 'percent',
-      percent: 10,
-    }),
-    { ok: true }
+  assert.deepEqual(await grant({ rewardType: 'percent', percent: 10 }), {
+    ok: true,
+  });
+  assert.equal(
+    (await grant({ rewardType: 'percent', percent: 10 })).error,
+    'reward_exists'
   );
-  assert.deepEqual(
-    await affiliates.createRewardForInvite(invite.id, {
-      rewardType: 'percent',
-      percent: 10,
-    }),
-    { ok: false, error: 'reward_exists' }
-  );
-  const [reward] = await rewardsFor(row.orderNo);
-  assert.equal(reward.rewardAmount, 500);
-  assert.equal(reward.rewardType, 'manual');
-});
-
-test('admin updates validate tier, status and budget cap', async () => {
-  const affiliate = await affiliates.findAffiliateUserByUserId('pending');
-  assert.deepEqual(
-    await affiliates.updateAffiliateUser(affiliate!.id, { budgetPercent: 90 }),
-    { ok: false, error: 'invalid_budget' }
-  );
-  assert.deepEqual(
-    await affiliates.updateAffiliateUser(affiliate!.id, { role: 'gold' }),
-    { ok: false, error: 'invalid_role' }
-  );
-  assert.deepEqual(
-    await affiliates.updateAffiliateUser(affiliate!.id, {
-      status: 'active',
-      role: 'premium',
-    }),
-    { ok: true }
-  );
-  const links = await affiliates.listInviteCodes({ userId: 'pending' });
-  assert.equal(links.length, 1, 'approval gives the affiliate a link');
+  const reward = await rewardOf(orderNo);
+  assert.equal(reward?.rewardAmount, 500);
+  assert.equal(reward?.rewardType, 'manual');
 });
 
 test('statistics rank affiliates in one currency', async () => {
@@ -410,7 +432,5 @@ test('statistics rank affiliates in one currency', async () => {
   });
   const row = items.find((item) => item.userId === 'aff');
   assert.ok(row);
-  assert.equal(row.inviteCount, 1);
-  // $10 + $30 + $30 + $5 manual; the refunded $10 is excluded.
-  assert.equal(row.rewardAmount, 7500);
+  assert.equal(row.rewardAmount, 8600 + 500);
 });

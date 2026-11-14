@@ -663,8 +663,9 @@ export type NewUserEvent = typeof userEvent.$inferInsert;
 
 // ─── Affiliates ──────────────────────────────────────────────────────────────
 // Referral program: affiliates share invite links and coupon codes; a paid
-// order through one earns them a commission they withdraw later. Percentages
-// are whole numbers (20 = 20%); money is in minor units of its own currency.
+// order through one earns them cash (withdrawn later) or credits, by the
+// rules in admin settings (src/config/affiliates.ts). Percentages are whole
+// numbers (20 = 20%); money is in minor units of its own currency.
 // Service: src/modules/affiliates/service.ts. Settings → Users → Affiliates.
 
 export const affiliateUser = table('affiliate_user', {
@@ -675,17 +676,15 @@ export const affiliateUser = table('affiliate_user', {
     .references(() => user.id, { onDelete: 'cascade' }),
   userEmail: varchar191('user_email').notNull().default(''),
   status: varchar191('status').notNull(), // pending | active | rejected
-  role: varchar191('role').notNull().default('starter'), // tier, src/config/affiliates.ts
-  // Per-order budget (% of the price) split between buyer discount and
-  // commission. 0 = the tier default.
-  budgetPercent: int('budget_percent').notNull().default(0),
+  // Own cash commission % (cash_percent mode). 0 = the global setting.
+  commissionPercent: int('commission_percent').notNull().default(0),
   applyReason: text('apply_reason').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 });
 
-// Coupon codes. The buyer gets `discountPercent` off; the affiliate earns
-// budget − discount. `isDefault` is applied automatically to invited buyers.
+// Coupon codes: the buyer gets `discountPercent` off (capped by the admin
+// setting). `isDefault` is applied automatically to invited buyers.
 export const affiliateCoupon = table(
   'affiliate_coupon',
   {
@@ -704,7 +703,7 @@ export const affiliateCoupon = table(
 
 // Invite links (`/i/<code>` or `?ivt=<code>`), one per channel. `couponMode`:
 // 'default' (the affiliate's default coupon), 'coupon' (pinned `couponId`) or
-// 'none' (tracking only: no discount, no commission).
+// 'none' (no coupon; the referral still earns).
 export const affiliateInviteCode = table(
   'affiliate_invite_code',
   {
@@ -743,7 +742,7 @@ export const affiliateInvite = table(
   (t) => [index('idx_affiliate_invite_user').on(t.userId, t.createdAt)]
 );
 
-// Commissions. `transactionNo` is `aff_<orderNo>`: one reward per order.
+// Rewards (cash or credits). `transactionNo` is `aff_<orderNo>`: one per order.
 export const affiliateReward = table(
   'affiliate_reward',
   {
@@ -753,9 +752,10 @@ export const affiliateReward = table(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     orderNo: varchar191('order_no').notNull().default(''),
-    rewardType: varchar191('reward_type').notNull().default('coupon'), // coupon | manual
+    rewardType: varchar191('reward_type').notNull().default('cash'), // cash | credits | manual
     rewardPercent: int('reward_percent').notNull().default(0),
     rewardAmount: int('reward_amount').notNull().default(0),
+    rewardCredits: int('reward_credits').notNull().default(0),
     rewardCurrency: varchar191('reward_currency').notNull().default(''),
     rewardScene: varchar191('reward_scene').notNull().default(''),
     status: varchar191('status').notNull().default('active'), // active | revoked

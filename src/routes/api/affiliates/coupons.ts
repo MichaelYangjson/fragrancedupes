@@ -2,13 +2,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { affiliateRouteUser } from '@/server/affiliates';
 
 import {
-  getAffiliateBudgetPercent,
-  getAffiliateTier,
-} from '@/config/affiliates';
-import {
   createCoupon,
   deleteCoupon,
   findAffiliateUserByUserId,
+  getRewardRule,
   isAffiliateApproved,
   listAffiliateCoupons,
   setDefaultCoupon,
@@ -16,23 +13,21 @@ import {
 } from '@/modules/affiliates/service';
 import { respData, respErr } from '@/lib/resp';
 
-/** The affiliate's coupon codes and the budget they split. */
+/** The affiliate's coupon codes and the largest discount allowed. */
 async function GET({ request }: { request: Request }) {
   const gate = await affiliateRouteUser(request);
   if ('response' in gate) return gate.response;
   try {
-    const [affiliate, coupons] = await Promise.all([
+    const [affiliate, coupons, rule] = await Promise.all([
       findAffiliateUserByUserId(gate.user.id),
       listAffiliateCoupons({ userId: gate.user.id }),
+      getRewardRule(),
     ]);
     return respData({
       affiliate: affiliate
         ? {
-            role: affiliate.role,
             approved: isAffiliateApproved(affiliate),
-            budgetPercent: getAffiliateBudgetPercent(affiliate),
-            minDiscountPercent: getAffiliateTier(affiliate.role)
-              .minDiscountPercent,
+            maxDiscountPercent: rule.couponMaxPercent,
           }
         : null,
       coupons,

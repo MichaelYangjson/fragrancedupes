@@ -53,7 +53,7 @@ type Coupon = {
 };
 
 type InviteCodesResponse = {
-  affiliate: { role: string; approved: boolean } | null;
+  affiliate: { approved: boolean } | null;
   inviteCodes: InviteCode[];
   coupons: Coupon[];
 };

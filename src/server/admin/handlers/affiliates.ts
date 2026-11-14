@@ -46,7 +46,6 @@ export async function LIST({ request }: AdminHandlerContext) {
     const { value, page, limit, search } = listParams(request);
     const { items, total } = await listAffiliateUsersAdmin({
       search,
-      role: value('role'),
       status: value('status'),
       page,
       limit,
@@ -62,13 +61,11 @@ export async function UPDATE({ request }: AdminHandlerContext) {
     const body = (await request.json()) as {
       id: string;
       status?: string;
-      role?: string;
-      budgetPercent?: number;
+      commissionPercent?: number;
     };
     const result = await updateAffiliateUser(body.id, {
       status: body.status,
-      role: body.role,
-      budgetPercent: body.budgetPercent,
+      commissionPercent: body.commissionPercent,
     });
     if (!result.ok) return respErr(result.error || 'update_failed');
     return respOk();
