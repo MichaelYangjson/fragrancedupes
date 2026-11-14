@@ -100,6 +100,12 @@ export function getSettingGroups(): SettingGroup[] {
       description: 'Paid articles from outside authors',
       tab: 'user',
     },
+    {
+      name: 'affiliates',
+      title: 'Affiliates',
+      description: 'Referral program: invite links, coupons, commissions',
+      tab: 'user',
+    },
 
     // Auth
     {
@@ -425,6 +431,23 @@ export function getSettings(): Setting[] {
       group: 'user_features',
       tab: 'user',
       defaultValue: String(USER_FEATURES.tickets_enabled),
+    },
+    {
+      name: 'affiliates_enabled',
+      title: 'Affiliates',
+      type: 'switch',
+      group: 'user_features',
+      tab: 'user',
+      defaultValue: String(USER_FEATURES.affiliates_enabled),
+    },
+
+    // ─── Users / Affiliates ──────────────────────────────────────────
+    {
+      name: 'affiliate_auto_approve',
+      title: 'Approve applications automatically',
+      type: 'switch',
+      group: 'affiliates',
+      tab: 'user',
     },
 
     // ─── Users / Guest posts ─────────────────────────────────────────

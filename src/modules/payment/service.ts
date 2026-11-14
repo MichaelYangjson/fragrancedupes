@@ -19,6 +19,10 @@ import {
   type PaymentRefund,
 } from '@/core/payment/types';
 import { credit, order, subscription } from '@/config/db/schema';
+import {
+  planAffiliateReward,
+  planAffiliateRewardRevoke,
+} from '@/modules/affiliates/service';
 import { getAllConfigs } from '@/modules/config/service';
 import {
   calculateCreditExpirationTime,
@@ -156,6 +160,11 @@ export async function createCheckout(params: {
   creditsValidDays?: number;
   /** What the order buys beyond productId, `<kind>:<id>` (order.reference). */
   reference?: string;
+  /**
+   * In-house coupon (affiliate code) already taken off paymentOrder.price.
+   * Recorded on the order; settlement pays the code owner's commission.
+   */
+  discount?: { code: string; amount: number; currency: string };
 }): Promise<CheckoutSession> {
   const {
     userId,
@@ -174,6 +183,11 @@ export async function createCheckout(params: {
 
   // Resolve provider-specific product ID (e.g. Creem product_ids_mapping)
   const resolvedProvider = provider || pm.getDefaultProvider()?.name;
+  // Creem charges its own product's price, so an in-house discount would be
+  // recorded but never given to the buyer.
+  if (params.discount && resolvedProvider === 'creem') {
+    throw new Error('Coupons are not available with this payment method');
+  }
   let resolvedProductId = paymentOrder.productId;
   if (resolvedProvider === 'creem' && paymentOrder.productId) {
     const mapping = configs.creem_product_ids_mapping;
@@ -229,6 +243,9 @@ export async function createCheckout(params: {
       checkoutUrl: session.checkoutInfo.checkoutUrl,
       description: paymentOrder.description || '',
       reference: params.reference || null,
+      discountCode: params.discount?.code || null,
+      discountAmount: params.discount?.amount ?? null,
+      discountCurrency: params.discount?.currency || null,
     });
 
   return session;
@@ -372,8 +389,12 @@ export async function settleCheckoutOrder(
       invoiceUrl: paymentInfo?.invoiceUrl || null,
       paymentUserName: paymentInfo?.paymentUserName || null,
       paymentUserId: paymentInfo?.paymentUserId || null,
-      discountCode: paymentInfo?.discountCode || null,
-      discountAmount: paymentInfo?.discountAmount || null,
+      // A coupon recorded at checkout (affiliate code) wins over whatever
+      // the provider reports, so its commission stays traceable.
+      discountCode:
+        existingOrder.discountCode || paymentInfo?.discountCode || null,
+      discountAmount:
+        existingOrder.discountAmount || paymentInfo?.discountAmount || null,
     };
 
     // The webhook and the synchronous return (callback) both land here, often
@@ -444,6 +465,8 @@ export async function settleCheckoutOrder(
 
     // Guest post orders submit their draft for review in the same write.
     const guestPost = planGuestPostFulfillment(existingOrder);
+    // Affiliate coupon: the code owner's commission, in the same write.
+    const affiliateReward = await planAffiliateReward(existingOrder);
 
     let claimed = false;
     try {
@@ -468,6 +491,8 @@ export async function settleCheckoutOrder(
         newCredit && q.insert(credit).values(newCredit),
         // 4. Guest post: the paid draft enters review.
         ...(guestPost ? guestPost.steps(q) : []),
+        // 5. Affiliate commission (unique per order).
+        ...(affiliateReward ? affiliateReward(q) : []),
       ]);
       claimed = true;
     } catch (error) {
@@ -879,6 +904,8 @@ export async function refundOrder(params: {
       ...deduction.steps(q),
       // A refunded guest post order rejects (or takes down) its submission.
       ...planGuestPostRefund(existingOrder.orderNo)(q),
+      // A refunded order takes back its affiliate commission.
+      ...planAffiliateRewardRevoke(existingOrder.orderNo)(q),
       q
         .update(order)
         .set({

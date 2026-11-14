@@ -2,6 +2,7 @@ import { createFileRoute, Outlet } from '@tanstack/react-router';
 import {
   Coins,
   CreditCard,
+  Handshake,
   Home,
   Key,
   LayoutDashboard,
@@ -67,6 +68,13 @@ function SettingsLayout() {
       icon: Key,
       group: accountGroup,
       show: features.apikeys,
+    },
+    {
+      href: '/settings/affiliates',
+      label: m['settings.nav.affiliates'](),
+      icon: Handshake,
+      group: accountGroup,
+      show: features.affiliates,
     },
     {
       href: '/settings/tickets',

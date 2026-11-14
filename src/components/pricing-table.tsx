@@ -14,8 +14,7 @@ import { Button } from '@/components/ui/button';
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
 export type PricingFeature =
-  | string
-  | { icon?: IconComponent; label: string; tooltip?: string };
+  string | { icon?: IconComponent; label: string; tooltip?: string };
 
 export interface PricingPlan {
   id: string;
@@ -23,6 +22,8 @@ export interface PricingPlan {
   description?: string;
   price: string;
   originalPrice?: string;
+  /** Price after a coupon; shown instead of `price`, which is struck through. */
+  discountedPrice?: string;
   currency?: string;
   interval?: string;
   featured?: boolean;
@@ -162,7 +163,7 @@ export function PricingTable({
             {/* Price */}
             <div className="mb-2 flex items-baseline gap-1">
               <span className="font-serif text-5xl tracking-tight">
-                {plan.price}
+                {plan.discountedPrice ?? plan.price}
               </span>
               {plan.interval && (
                 <span className="text-muted-foreground text-sm">
@@ -170,9 +171,9 @@ export function PricingTable({
                 </span>
               )}
             </div>
-            {plan.originalPrice && (
+            {(plan.discountedPrice ? plan.price : plan.originalPrice) && (
               <span className="text-muted-foreground mb-1 text-sm line-through">
-                {plan.originalPrice}
+                {plan.discountedPrice ? plan.price : plan.originalPrice}
               </span>
             )}
 

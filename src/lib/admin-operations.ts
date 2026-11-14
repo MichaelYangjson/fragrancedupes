@@ -634,6 +634,137 @@ export const adminOperations: AdminOperation[] = [
       })
       .strict()
   ),
+  op(
+    'affiliates_list',
+    'List affiliates (referral program members) with their tier, budget, invite links and coupon codes. status=pending is the application queue. Search matches email, name, user id, invite link or coupon code.',
+    'affiliates.read',
+    'GET',
+    'affiliates',
+    z
+      .object({
+        ...search,
+        role: short.optional(),
+        status: z.enum(['pending', 'active', 'rejected']).optional(),
+      })
+      .strict()
+  ),
+  op(
+    'affiliates_update',
+    "Review an affiliate application (status active approves, rejected declines) or change an affiliate's tier (role) or per-order budget percent (0 = tier default). The budget is split between the buyer's discount and the affiliate's commission.",
+    'affiliates.write',
+    'PUT',
+    'affiliates',
+    z
+      .object({
+        id,
+        status: z.enum(['pending', 'active', 'rejected']).optional(),
+        role: short.optional(),
+        budgetPercent: z.number().int().min(0).max(100).optional(),
+      })
+      .strict()
+  ),
+  op(
+    'affiliates_detail',
+    "One affiliate's records by userId: kind=summary (balances, links, coupons), invites, rewards or withdraws.",
+    'affiliates.read',
+    'GET',
+    'affiliates/detail',
+    z
+      .object({
+        ...search,
+        userId: id,
+        kind: z.enum(['summary', 'invites', 'rewards', 'withdraws']).optional(),
+      })
+      .strict()
+  ),
+  op(
+    'affiliates_invites_list',
+    'List referral relationships (who invited whom) with the invitee’s first paid order and its commission. status=paid|unpaid filters by conversion.',
+    'affiliates.read',
+    'GET',
+    'affiliates/invites',
+    z
+      .object({ ...search, status: z.enum(['paid', 'unpaid']).optional() })
+      .strict()
+  ),
+  op(
+    'affiliates_rewards_list',
+    'List affiliate commissions. status=active counts toward balances; revoked ones were refunded.',
+    'affiliates.read',
+    'GET',
+    'affiliates/rewards',
+    z
+      .object({
+        ...search,
+        rewardType: z.enum(['coupon', 'manual']).optional(),
+        status: z.enum(['active', 'revoked']).optional(),
+      })
+      .strict()
+  ),
+  op(
+    'affiliates_rewards_create',
+    "Grant a commission by hand for an invite's first paid order (real money owed to the affiliate). rewardType fixed takes amount in minor units of the order currency; percent takes percent of the paid amount. One commission per order.",
+    'affiliates.reward',
+    'POST',
+    'affiliates/rewards',
+    z
+      .object({
+        inviteId: id,
+        rewardType: z.enum(['fixed', 'percent']),
+        amount: z.number().int().positive().max(100_000_000).optional(),
+        percent: z.number().int().min(1).max(100).optional(),
+      })
+      .strict()
+  ),
+  op(
+    'affiliates_withdraws_list',
+    'List affiliate payout requests. status=pending is the queue to pay by hand.',
+    'affiliates.read',
+    'GET',
+    'affiliates/withdraws',
+    z
+      .object({
+        ...search,
+        status: z.enum(['pending', 'success', 'rejected']).optional(),
+      })
+      .strict()
+  ),
+  op(
+    'affiliates_withdraws_update',
+    'Settle a pending payout request after paying it (status success) or decline it (status rejected returns the amount to the balance), or edit its remark. Only pending requests change status.',
+    'affiliates.withdraw',
+    'PUT',
+    'affiliates/withdraws',
+    z
+      .object({
+        id,
+        status: z.enum(['success', 'rejected']).optional(),
+        remark: z.string().max(1000).optional(),
+      })
+      .strict()
+  ),
+  op(
+    'affiliates_statistics',
+    'Rank affiliates over a time range by invites, conversion rate, commission or payouts. currency is a 3-letter code (that currency only) or ALL (converted to USD at reference rates).',
+    'affiliates.read',
+    'GET',
+    'affiliates/statistics',
+    z
+      .object({
+        ...search,
+        sortBy: z
+          .enum(['inviteCount', 'paidRate', 'rewardAmount', 'withdrawAmount'])
+          .optional(),
+        currency: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^([A-Z]{3})$/)
+          .optional(),
+        timeRange: z.enum(['all', '24h', '7d', '30d']).optional(),
+      })
+      .strict()
+  ),
 ];
 
 export const adminScopes = [

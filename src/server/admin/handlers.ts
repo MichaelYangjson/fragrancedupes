@@ -1,3 +1,4 @@
+import * as affiliates from './handlers/affiliates';
 import * as analytics_funnel from './handlers/analytics-funnel';
 import * as analytics_overview from './handlers/analytics-overview';
 import * as analytics_report from './handlers/analytics-report';
@@ -84,4 +85,13 @@ export const handlers: Record<
   custom_settings_get: config_custom.GET,
   custom_settings_replace: config_custom.POST,
   settings_test: settings_test.POST,
+  affiliates_list: affiliates.LIST,
+  affiliates_update: affiliates.UPDATE,
+  affiliates_detail: affiliates.DETAIL,
+  affiliates_invites_list: affiliates.INVITES,
+  affiliates_rewards_list: affiliates.REWARDS,
+  affiliates_rewards_create: affiliates.CREATE_REWARD,
+  affiliates_withdraws_list: affiliates.WITHDRAWS,
+  affiliates_withdraws_update: affiliates.UPDATE_WITHDRAW,
+  affiliates_statistics: affiliates.STATISTICS,
 };

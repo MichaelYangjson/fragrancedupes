@@ -3,6 +3,7 @@ import {
   Bot,
   CreditCard,
   FolderOpen,
+  Handshake,
   Home,
   LayoutDashboard,
   Settings,
@@ -48,6 +49,12 @@ function AdminLayout() {
         { href: '/admin/subscriptions', label: m['admin.nav.subscriptions']() },
         { href: '/admin/credits', label: m['admin.nav.credits']() },
       ],
+    },
+    {
+      href: '/admin/affiliates',
+      label: m['admin.nav.affiliates'](),
+      icon: Handshake,
+      group,
     },
     {
       href: '/admin/categories',

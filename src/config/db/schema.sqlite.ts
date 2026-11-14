@@ -801,3 +801,170 @@ export const userEvent = table(
 
 export type UserEvent = typeof userEvent.$inferSelect;
 export type NewUserEvent = typeof userEvent.$inferInsert;
+
+// ─── Affiliates ──────────────────────────────────────────────────────────────
+// Referral program: affiliates share invite links and coupon codes; a paid
+// order through one earns them a commission they withdraw later. Percentages
+// are whole numbers (20 = 20%); money is in minor units of its own currency.
+// Service: src/modules/affiliates/service.ts. Settings → Users → Affiliates.
+
+export const affiliateUser = table('affiliate_user', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .unique()
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  userEmail: text('user_email').notNull().default(''),
+  status: text('status').notNull(), // pending | active | rejected
+  role: text('role').notNull().default('starter'), // tier, src/config/affiliates.ts
+  // Per-order budget (% of the price) split between buyer discount and
+  // commission. 0 = the tier default.
+  budgetPercent: integer('budget_percent').notNull().default(0),
+  applyReason: text('apply_reason').notNull().default(''),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .default(sqliteNowMs)
+    .notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+    .default(sqliteNowMs)
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+// Coupon codes. The buyer gets `discountPercent` off; the affiliate earns
+// budget − discount. `isDefault` is applied automatically to invited buyers.
+export const affiliateCoupon = table(
+  'affiliate_coupon',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    code: text('code').notNull().unique(),
+    discountPercent: integer('discount_percent').notNull().default(0),
+    isDefault: integer('is_default', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (t) => [index('idx_affiliate_coupon_user').on(t.userId)]
+);
+
+// Invite links (`/i/<code>` or `?ivt=<code>`), one per channel. `couponMode`:
+// 'default' (the affiliate's default coupon), 'coupon' (pinned `couponId`) or
+// 'none' (tracking only: no discount, no commission).
+export const affiliateInviteCode = table(
+  'affiliate_invite_code',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    code: text('code').notNull().unique(),
+    isDefault: integer('is_default', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    couponMode: text('coupon_mode').notNull().default('default'),
+    couponId: text('coupon_id').references(() => affiliateCoupon.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (t) => [index('idx_affiliate_invite_code_user').on(t.userId)]
+);
+
+// Who invited whom (recorded at sign-up). One inviter per user.
+export const affiliateInvite = table(
+  'affiliate_invite',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id') // inviter
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    inviteUserId: text('invite_user_id') // invitee
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    inviteCode: text('invite_code').notNull().default(''),
+    status: text('status').notNull().default('active'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .notNull(),
+  },
+  (t) => [index('idx_affiliate_invite_user').on(t.userId, t.createdAt)]
+);
+
+// Commissions. `transactionNo` is `aff_<orderNo>`: one reward per order.
+export const affiliateReward = table(
+  'affiliate_reward',
+  {
+    id: text('id').primaryKey(),
+    transactionNo: text('transaction_no').notNull().unique(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    orderNo: text('order_no').notNull().default(''),
+    rewardType: text('reward_type').notNull().default('coupon'), // coupon | manual
+    rewardPercent: integer('reward_percent').notNull().default(0),
+    rewardAmount: integer('reward_amount').notNull().default(0),
+    rewardCurrency: text('reward_currency').notNull().default(''),
+    rewardScene: text('reward_scene').notNull().default(''),
+    status: text('status').notNull().default('active'), // active | revoked
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .notNull(),
+  },
+  (t) => [
+    index('idx_affiliate_reward_user').on(t.userId, t.status),
+    index('idx_affiliate_reward_order').on(t.orderNo),
+  ]
+);
+
+// Payout requests, paid by hand by an admin. One per currency per request.
+export const affiliateWithdraw = table(
+  'affiliate_withdraw',
+  {
+    id: text('id').primaryKey(),
+    transactionNo: text('transaction_no').notNull().unique(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull().default(0),
+    currency: text('currency').notNull().default(''),
+    status: text('status').notNull().default('pending'), // pending | success | rejected
+    description: text('description').notNull().default(''), // payout account
+    remark: text('remark').notNull().default(''), // admin note
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (t) => [index('idx_affiliate_withdraw_user').on(t.userId, t.status)]
+);
+
+export type AffiliateUser = typeof affiliateUser.$inferSelect;
+export type NewAffiliateUser = typeof affiliateUser.$inferInsert;
+export type AffiliateCoupon = typeof affiliateCoupon.$inferSelect;
+export type NewAffiliateCoupon = typeof affiliateCoupon.$inferInsert;
+export type AffiliateInviteCode = typeof affiliateInviteCode.$inferSelect;
+export type NewAffiliateInviteCode = typeof affiliateInviteCode.$inferInsert;
+export type AffiliateInvite = typeof affiliateInvite.$inferSelect;
+export type NewAffiliateInvite = typeof affiliateInvite.$inferInsert;
+export type AffiliateReward = typeof affiliateReward.$inferSelect;
+export type NewAffiliateReward = typeof affiliateReward.$inferInsert;
+export type AffiliateWithdraw = typeof affiliateWithdraw.$inferSelect;
+export type NewAffiliateWithdraw = typeof affiliateWithdraw.$inferInsert;

@@ -46,6 +46,47 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-11-14: Affiliate program (off by default)
+
+A referral program, switched at Settings → Users → User Features →
+Affiliates. Users apply at `/settings/affiliates` (reviewed at
+`/admin/affiliates`, or approved at once with Settings → Users → Affiliates →
+auto approve), share invite links (`/i/<code>` or `?ivt=<code>`) and coupon
+codes, and earn a commission when a buyer pays with their coupon. Each
+affiliate splits a per-order budget (a percentage of the price, by tier, in
+`src/config/affiliates.ts`) between the buyer's discount and their own
+commission. A buyer who signed up through a link gets the inviter's coupon
+at checkout automatically. Commissions are paid on the first payment only,
+in the order's currency, and revoked by a refund. Affiliates request payouts;
+an admin pays them by hand and marks them done. Public page: `/affiliates`.
+
+New: `src/modules/affiliates/`, `src/config/affiliates.ts`,
+`src/server/affiliates.ts`, `src/core/exchange/usd-rates.ts` (reference
+rates for the admin ranking only), `/api/affiliates/*`,
+`/api/admin/affiliates/*`, six `affiliate_*` tables. Changed together:
+`src/modules/payment/service.ts` (records the coupon on the order, pays and
+revokes commissions inside the order's atomic writes),
+`src/routes/api/payment/checkout.ts` (`coupon_code`), `src/server.ts`
+(invite link cookie), `src/core/auth/index.ts` (records the referral at
+sign-up), the pricing block, `scripts/init-rbac.ts`,
+`src/lib/admin-operations.ts`, `src/server/admin/handlers.ts`.
+
+Coupons don't apply to Creem (it charges its own product price). On a Stripe
+subscription the discount is part of the recurring price, so it lasts for
+the life of the subscription; the commission does not recur.
+
+### Action required
+
+- [ ] Add the `affiliate_user`, `affiliate_coupon`, `affiliate_invite_code`,
+      `affiliate_invite`, `affiliate_reward` and `affiliate_withdraw` tables
+      from `schema.<dialect>.ts` to `schema.ts`, then apply the schema.
+- [ ] Register the new permissions: `pnpm admin:token sync-permissions`.
+      `admin.affiliates.read` / `admin.affiliates.write` go to roles as
+      needed; `admin.affiliates.reward` and `admin.affiliates.withdraw` move
+      money, so grant them only to the people who pay affiliates.
+- [ ] To run the program: review the tiers in `src/config/affiliates.ts`,
+      then turn on Settings → Users → User Features → Affiliates.
+
 ## 2026-11-13: Stripe invoice links on first payments
 
 A Stripe first payment (one-time purchase, or a subscription's first period)

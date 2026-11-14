@@ -660,3 +660,142 @@ export const userEvent = table(
 
 export type UserEvent = typeof userEvent.$inferSelect;
 export type NewUserEvent = typeof userEvent.$inferInsert;
+
+// ─── Affiliates ──────────────────────────────────────────────────────────────
+// Referral program: affiliates share invite links and coupon codes; a paid
+// order through one earns them a commission they withdraw later. Percentages
+// are whole numbers (20 = 20%); money is in minor units of its own currency.
+// Service: src/modules/affiliates/service.ts. Settings → Users → Affiliates.
+
+export const affiliateUser = table('affiliate_user', {
+  id: varchar191('id').primaryKey(),
+  userId: varchar191('user_id')
+    .unique()
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  userEmail: varchar191('user_email').notNull().default(''),
+  status: varchar191('status').notNull(), // pending | active | rejected
+  role: varchar191('role').notNull().default('starter'), // tier, src/config/affiliates.ts
+  // Per-order budget (% of the price) split between buyer discount and
+  // commission. 0 = the tier default.
+  budgetPercent: int('budget_percent').notNull().default(0),
+  applyReason: text('apply_reason').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+});
+
+// Coupon codes. The buyer gets `discountPercent` off; the affiliate earns
+// budget − discount. `isDefault` is applied automatically to invited buyers.
+export const affiliateCoupon = table(
+  'affiliate_coupon',
+  {
+    id: varchar191('id').primaryKey(),
+    userId: varchar191('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    code: varchar191('code').notNull().unique(),
+    discountPercent: int('discount_percent').notNull().default(0),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => [index('idx_affiliate_coupon_user').on(t.userId)]
+);
+
+// Invite links (`/i/<code>` or `?ivt=<code>`), one per channel. `couponMode`:
+// 'default' (the affiliate's default coupon), 'coupon' (pinned `couponId`) or
+// 'none' (tracking only: no discount, no commission).
+export const affiliateInviteCode = table(
+  'affiliate_invite_code',
+  {
+    id: varchar191('id').primaryKey(),
+    userId: varchar191('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    code: varchar191('code').notNull().unique(),
+    isDefault: boolean('is_default').notNull().default(false),
+    couponMode: varchar191('coupon_mode').notNull().default('default'),
+    couponId: varchar191('coupon_id').references(() => affiliateCoupon.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => [index('idx_affiliate_invite_code_user').on(t.userId)]
+);
+
+// Who invited whom (recorded at sign-up). One inviter per user.
+export const affiliateInvite = table(
+  'affiliate_invite',
+  {
+    id: varchar191('id').primaryKey(),
+    userId: varchar191('user_id') // inviter
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    inviteUserId: varchar191('invite_user_id') // invitee
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    inviteCode: varchar191('invite_code').notNull().default(''),
+    status: varchar191('status').notNull().default('active'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('idx_affiliate_invite_user').on(t.userId, t.createdAt)]
+);
+
+// Commissions. `transactionNo` is `aff_<orderNo>`: one reward per order.
+export const affiliateReward = table(
+  'affiliate_reward',
+  {
+    id: varchar191('id').primaryKey(),
+    transactionNo: varchar191('transaction_no').notNull().unique(),
+    userId: varchar191('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    orderNo: varchar191('order_no').notNull().default(''),
+    rewardType: varchar191('reward_type').notNull().default('coupon'), // coupon | manual
+    rewardPercent: int('reward_percent').notNull().default(0),
+    rewardAmount: int('reward_amount').notNull().default(0),
+    rewardCurrency: varchar191('reward_currency').notNull().default(''),
+    rewardScene: varchar191('reward_scene').notNull().default(''),
+    status: varchar191('status').notNull().default('active'), // active | revoked
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [
+    index('idx_affiliate_reward_user').on(t.userId, t.status),
+    index('idx_affiliate_reward_order').on(t.orderNo),
+  ]
+);
+
+// Payout requests, paid by hand by an admin. One per currency per request.
+export const affiliateWithdraw = table(
+  'affiliate_withdraw',
+  {
+    id: varchar191('id').primaryKey(),
+    transactionNo: varchar191('transaction_no').notNull().unique(),
+    userId: varchar191('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    amount: int('amount').notNull().default(0),
+    currency: varchar191('currency').notNull().default(''),
+    status: varchar191('status').notNull().default('pending'), // pending | success | rejected
+    description: text('description').notNull(), // payout account
+    remark: text('remark').notNull(), // admin note
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => [index('idx_affiliate_withdraw_user').on(t.userId, t.status)]
+);
+
+export type AffiliateUser = typeof affiliateUser.$inferSelect;
+export type NewAffiliateUser = typeof affiliateUser.$inferInsert;
+export type AffiliateCoupon = typeof affiliateCoupon.$inferSelect;
+export type NewAffiliateCoupon = typeof affiliateCoupon.$inferInsert;
+export type AffiliateInviteCode = typeof affiliateInviteCode.$inferSelect;
+export type NewAffiliateInviteCode = typeof affiliateInviteCode.$inferInsert;
+export type AffiliateInvite = typeof affiliateInvite.$inferSelect;
+export type NewAffiliateInvite = typeof affiliateInvite.$inferInsert;
+export type AffiliateReward = typeof affiliateReward.$inferSelect;
+export type NewAffiliateReward = typeof affiliateReward.$inferInsert;
+export type AffiliateWithdraw = typeof affiliateWithdraw.$inferSelect;
+export type NewAffiliateWithdraw = typeof affiliateWithdraw.$inferInsert;

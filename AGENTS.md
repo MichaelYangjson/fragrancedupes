@@ -80,7 +80,8 @@ src/
 │   ├── ai-tasks/service.ts      # AI task tracking with credit deduction/revocation
 │   ├── notify/service.ts        # Bot notifications (paid orders) + client-safe templates.ts
 │   ├── guest-posts/service.ts   # Paid guest posts: pay → review → publish (refund on reject)
-│   └── events/service.ts        # Product events (recordEvent) shown in the admin user timeline
+│   ├── events/service.ts        # Product events (recordEvent) shown in the admin user timeline
+│   └── affiliates/service.ts    # Referral program: invite links, coupons, commissions, payouts
 │
 ├── config/
 │   ├── index.ts                 # All env vars (app, db, auth, stripe, resend, storage, ai, locale)
@@ -149,6 +150,7 @@ API routes are thin server-route wrappers — they check auth, parse params, cal
 - `ai-tasks/service.ts` calls `credits/` for consumption/revocation. This is the second.
 - `payment/service.ts` also calls `notify/` to push a bot message (Telegram/Feishu/WeCom, configured in the admin Notify tab) after a paid order commits. Channel senders live in `@/core/notify`.
 - `payment/service.ts` calls `guest-posts/` (`planGuestPostFulfillment`, `planGuestPostRefund`) so a paid guest post order publishes its article, and a refund takes it down, in the same atomic write. This is the third.
+- `payment/service.ts` calls `affiliates/` (`planAffiliateReward`, `planAffiliateRewardRevoke`) so a paid coupon order pays its affiliate's commission, and a refund revokes it, in the same atomic write. This is the fourth.
 - All other modules are fully independent.
 
 ## Key Patterns
@@ -460,6 +462,33 @@ live in `src/config/pricing.ts` (like the main plans): edit the
   `notify_guest_post_enabled`, on by default). No emails: authors read the
   review result on their list page. Keep it that way unless the project adds
   a mail flow for everything.
+
+### Affiliates (referral program)
+
+Off until Settings → Users → User Features → Affiliates. Users apply at
+`/settings/affiliates`; an admin approves at `/admin/affiliates` (or turn on
+auto approve). Public page: `/affiliates`.
+
+- Economics live in `src/config/affiliates.ts`: tiers give each affiliate a
+  per-order budget (% of the price) that they split, per coupon, between the
+  buyer's discount and their commission. Percentages, never fixed amounts,
+  so it works for every product and currency.
+- Invite links are `/i/<code>` or `?ivt=<code>`; `src/server.ts` keeps the
+  code in a cookie and the sign-up hook records `affiliate_invite`. A link's
+  `couponMode` picks what its visitors get ('default', a pinned 'coupon', or
+  'none' = tracking only, no commission).
+- Checkout (`resolveCheckoutDiscount` in `src/server/affiliates.ts`) takes
+  `coupon_code`, or the inviter's coupon when none is sent, and records it on
+  the order (`discountCode`/`discountAmount`). Settlement pays
+  `budget − discount` of the original price as an `affiliate_reward` keyed
+  `aff_<orderNo>` (one per order); a refund sets it `revoked`. Only the
+  first payment earns. Never apply a coupon on a provider that charges its
+  own fixed price (Creem).
+- Withdrawals reserve the balance while pending; `createWithdraw` guards
+  "one pending" and "never above the balance" inside `atomic()`. Admins pay
+  by hand, then mark them `success` (or `rejected`, which returns the
+  balance). Granting a commission by hand and settling payouts have their
+  own permissions (`admin.affiliates.reward`, `admin.affiliates.withdraw`).
 
 ### User-center feature switches
 

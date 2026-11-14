@@ -126,6 +126,37 @@ const defaultPermissions = [
     description: 'Reject paid guest posts and refund them (moves money)',
   },
 
+  // Affiliates (referral program). Commissions and payouts move money, so
+  // `reward` and `withdraw` have their own codes and no wildcard grants them.
+  {
+    code: 'admin.affiliates.read',
+    resource: 'affiliates',
+    action: 'read',
+    title: 'Read Affiliates',
+    description: 'View affiliates, referrals, commissions, payouts and stats',
+  },
+  {
+    code: 'admin.affiliates.write',
+    resource: 'affiliates',
+    action: 'write',
+    title: 'Manage Affiliates',
+    description: 'Approve or reject applications, set tiers and budgets',
+  },
+  {
+    code: 'admin.affiliates.reward',
+    resource: 'affiliates',
+    action: 'reward',
+    title: 'Grant Affiliate Commissions',
+    description: 'Grant a commission by hand (money owed to an affiliate)',
+  },
+  {
+    code: 'admin.affiliates.withdraw',
+    resource: 'affiliates',
+    action: 'withdraw',
+    title: 'Settle Affiliate Payouts',
+    description: 'Mark payout requests paid or rejected (moves money)',
+  },
+
   // Categories management
   {
     code: 'admin.categories.read',
@@ -355,6 +386,9 @@ const defaultRoles = [
       // Explicit: guest-posts.reject refunds, like payments.refund.
       'admin.guest-posts.read',
       'admin.guest-posts.review',
+      // Explicit: affiliates.reward / affiliates.withdraw move money.
+      'admin.affiliates.read',
+      'admin.affiliates.write',
       'admin.categories.*',
       // Explicit, not admin.payments.*: wildcards expand to every payments
       // code at seed time, which would silently hand out refunds (real money).
@@ -398,6 +432,7 @@ const defaultRoles = [
       'admin.payments.read',
       'admin.subscriptions.read',
       'admin.credits.read',
+      'admin.affiliates.read',
     ],
   },
 ];

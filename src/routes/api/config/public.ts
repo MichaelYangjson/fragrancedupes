@@ -24,6 +24,7 @@ const publicKeys = [
   'payments_enabled',
   'apikeys_enabled',
   'tickets_enabled',
+  'affiliates_enabled',
   // Custom URL schemes /auth-callback may hand a session token to.
   'desktop_auth_schemes',
   'select_payment_enabled',

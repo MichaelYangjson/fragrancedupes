@@ -9,7 +9,10 @@ import { CloudflareEmailProvider } from '@/core/email/cloudflare';
 import { ResendProvider } from '@/core/email/resend';
 import { VerifyEmail } from '@/core/email/templates/verify-email';
 import { AUTH_SECRET_PLACEHOLDER, envConfigs } from '@/config';
+import { AFFILIATE_INVITE_COOKIE } from '@/config/affiliates';
 import * as schema from '@/config/db/schema';
+import { isUserFeatureOn } from '@/config/user-features';
+import { handleInviteNewUser } from '@/modules/affiliates/service';
 import { getAllConfigs } from '@/modules/config/service';
 import { grantForNewUser } from '@/modules/credits/service';
 import { grantRoleForNewUser } from '@/modules/rbac/service';
@@ -347,7 +350,7 @@ export function getAuth(configs?: Record<string, string>) {
               },
             };
           },
-          after: async (createdUser: any) => {
+          after: async (createdUser: any, ctx?: any) => {
             // Onboarding side effects. Read configs fresh: authInstance is
             // cached, so the `configs` captured at build time can be stale
             // after an admin settings save.
@@ -356,6 +359,23 @@ export function getAuth(configs?: Record<string, string>) {
               return null;
             });
             if (!all) return;
+
+            // Affiliate referral: the invite link the visitor clicked rides
+            // along as a cookie (src/server.ts). Never blocks sign-up.
+            if (isUserFeatureOn(all, 'affiliates_enabled')) {
+              let inviteCode =
+                getCookieFromCtx(ctx, AFFILIATE_INVITE_COOKIE) || '';
+              try {
+                inviteCode = decodeURIComponent(inviteCode);
+              } catch {
+                inviteCode = '';
+              }
+              if (inviteCode)
+                await handleInviteNewUser({
+                  newUserId: createdUser.id,
+                  inviteCode,
+                });
+            }
 
             try {
               await grantRoleForNewUser({

@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { resolveCheckoutDiscount } from '@/server/affiliates';
 import { resolveCharge } from '@/server/payment/charge';
+import { userFeatureEnabled } from '@/server/user-features';
 
 import { getAuth } from '@/core/auth';
 import { getPricingProduct } from '@/config/pricing';
@@ -49,7 +51,8 @@ async function POST({ request }: { request: Request }) {
     if (userLimited) return userLimited;
 
     const body = await request.json().catch(() => ({}));
-    const { product_id, payment_provider, redirect, locale } = body;
+    const { product_id, payment_provider, redirect, locale, coupon_code } =
+      body;
 
     if (!product_id || typeof product_id !== 'string') {
       return respErr('Missing product_id');
@@ -76,8 +79,25 @@ async function POST({ request }: { request: Request }) {
       configs,
     });
     if ('error' in charge) return respErr(charge.error);
-    const chargeAmount = charge.amount;
+    let chargeAmount = charge.amount;
     const currency = charge.currency;
+
+    // Affiliate coupon (entered, or the inviter's): a percentage off the
+    // catalog price, validated here. Settlement pays the code owner.
+    let discount:
+      { code: string; amount: number; currency: string } | undefined;
+    if (await userFeatureEnabled('affiliates_enabled')) {
+      const resolved = await resolveCheckoutDiscount({
+        couponCode: coupon_code,
+        userId: session.user.id,
+        providerKey: charge.providerKey,
+        amount: chargeAmount,
+        currency,
+      });
+      if ('error' in resolved) return respErr(resolved.error);
+      discount = resolved.discount;
+      if (discount) chargeAmount -= discount.amount;
+    }
 
     // Build success/cancel URLs — only accept same-origin redirects.
     const baseUrl = configs.app_url || 'http://localhost:3000';
@@ -122,6 +142,7 @@ async function POST({ request }: { request: Request }) {
           : undefined,
       },
       provider: payment_provider,
+      discount,
     });
 
     return respData({ checkout_url: checkout.checkoutInfo.checkoutUrl });

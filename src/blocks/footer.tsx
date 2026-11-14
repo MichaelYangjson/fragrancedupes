@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import { openCookieSettings } from '@/lib/cookie-consent';
 import { m } from '@/paraglide/messages.js';
+import { usePublicConfig } from '@/hooks/use-public-config';
 import {
   SiteFooter,
   type FooterColumn,
@@ -30,6 +31,8 @@ const rootRoute = getRouteApi('__root__');
 export function Footer() {
   const cookieConsentEnabled =
     !!rootRoute.useLoaderData()?.cookieConsentEnabled;
+  const { data: publicConfig } = usePublicConfig();
+  const affiliatesEnabled = publicConfig?.affiliates_enabled === 'true';
   const columns: FooterColumn[] = [
     {
       title: m['landing.footer.feature'](),
@@ -46,6 +49,9 @@ export function Footer() {
       title: m['landing.footer.resources'](),
       links: [
         { label: m['landing.footer.blog'](), href: '/blog' },
+        ...(affiliatesEnabled
+          ? [{ label: m['landing.footer.affiliates'](), href: '/affiliates' }]
+          : []),
         {
           label: m['landing.footer.github'](),
           href: 'https://github.com',

@@ -12,6 +12,11 @@ export const USER_FEATURES = {
   apikeys_enabled: false,
   /** Support tickets: the page and the floating support button. */
   tickets_enabled: true,
+  /**
+   * Affiliate program: invite links, coupon codes, commissions and payouts
+   * (/settings/affiliates, /affiliates). Off until the project runs one.
+   */
+  affiliates_enabled: false,
 } as const;
 
 export type UserFeature = keyof typeof USER_FEATURES;
