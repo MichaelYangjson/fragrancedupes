@@ -27,7 +27,9 @@ import {
   fixedRewardFor,
   getAffiliateCommissionPercent,
   getAffiliateRewardRule,
+  isReservedInviteCode,
   minWithdrawFor,
+  parseReservedInviteWords,
   paymentEarnsReward,
   percentOf,
   rewardAvailableAt,
@@ -144,13 +146,17 @@ async function getApprovedAffiliate(userId: string) {
 //   'none'    → no discount and no commission; the link only records the
 //               referral
 
-function validateInviteCodeInput(input: string): {
+async function validateInviteCodeInput(input: string): Promise<{
   code?: string;
   error?: string;
-} {
+}> {
   const code = input.trim();
   if (!AFFILIATE_INVITE_CODE_PATTERN.test(code))
     return { error: 'invalid_code' };
+  const reserved = parseReservedInviteWords(
+    (await getAllConfigs()).affiliate_reserved_codes
+  );
+  if (isReservedInviteCode(code, reserved)) return { error: 'reserved_code' };
   return { code };
 }
 
@@ -302,7 +308,7 @@ export async function createInviteCode({
   const owner = await getApprovedAffiliate(userId);
   if ('error' in owner) return { ok: false, error: owner.error };
 
-  const validated = validateInviteCodeInput(inviteCode);
+  const validated = await validateInviteCodeInput(inviteCode);
   if (!validated.code) return { ok: false, error: validated.error };
   const binding = await resolveCouponBinding({ userId, couponMode, couponId });
   if (binding.error) return { ok: false, error: binding.error };
@@ -366,7 +372,7 @@ export async function updateInviteCode({
 
   const patch: Partial<NewAffiliateInviteCode> = {};
   if (inviteCode !== undefined && inviteCode.trim() !== current.code) {
-    const validated = validateInviteCodeInput(inviteCode);
+    const validated = await validateInviteCodeInput(inviteCode);
     if (!validated.code) return { ok: false, error: validated.error };
     if (await findInviteCodeRow(validated.code))
       return { ok: false, error: 'code_taken' };

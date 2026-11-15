@@ -63,6 +63,8 @@ export function affiliateErrorMessage(
       return kind === 'coupon'
         ? m['affiliates.errors.invalid_coupon_code']()
         : m['affiliates.errors.invalid_invite_code']();
+    case 'reserved_code':
+      return m['affiliates.errors.reserved_code']();
     case 'code_taken':
       return kind === 'coupon'
         ? m['affiliates.errors.coupon_code_taken']()

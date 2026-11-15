@@ -530,3 +530,27 @@ test('invite link parameter: admin setting, default ref, validated', async () =>
   for (const bad of ['', '1ref', 'utm_source', 'a b', 'x'.repeat(33), 'r&f'])
     assert.equal(param(bad), 'ref', bad);
 });
+
+test('invite codes may not contain reserved words', async () => {
+  await saveConfigs({ affiliate_reserved_codes: 'ShipAny\n\n official \n' });
+  const create = (inviteCode: string) =>
+    affiliates.createInviteCode({
+      userId: 'aff',
+      inviteCode,
+      couponMode: 'none',
+    });
+  assert.equal((await create('shipany')).error, 'reserved_code');
+  assert.equal((await create('Ship-Any2025')).error, 'reserved_code');
+  assert.equal((await create('my_official_link')).error, 'reserved_code');
+  assert.deepEqual(await create('friends-2025'), { ok: true });
+  const [row] = (await affiliates.listInviteCodes({ userId: 'aff' })).filter(
+    (r) => r.code === 'friends-2025'
+  );
+  const renamed = await affiliates.updateInviteCode({
+    userId: 'aff',
+    id: row.id,
+    inviteCode: 'shipany-vip',
+  });
+  assert.equal(renamed.error, 'reserved_code');
+  await saveConfigs({ affiliate_reserved_codes: '' });
+});

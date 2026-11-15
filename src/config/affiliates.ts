@@ -77,6 +77,31 @@ export function isValidInviteParam(name: string): boolean {
   return /^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(name) && !/^utm_/i.test(name);
 }
 
+/**
+ * Words an affiliate's own invite code may not contain (setting
+ * `affiliate_reserved_codes`, one per line), e.g. brand names. Compared
+ * without case, `-` or `_`, so `Ship-Any2025` hits `shipany`.
+ */
+export function parseReservedInviteWords(text: string | undefined): string[] {
+  const words = (text || '')
+    .split(/\r?\n/)
+    .map(normalizeInviteWord)
+    .filter(Boolean);
+  return [...new Set(words)].slice(0, 1000);
+}
+
+function normalizeInviteWord(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[-_\s]/g, '');
+}
+
+export function isReservedInviteCode(code: string, words: string[]): boolean {
+  const normalized = normalizeInviteWord(code);
+  return words.some((word) => normalized.includes(word));
+}
+
 /** Cookie that remembers an invite link click until sign-up. */
 export const AFFILIATE_INVITE_COOKIE = 'ivt';
 export const AFFILIATE_INVITE_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days

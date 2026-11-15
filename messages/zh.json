@@ -1685,8 +1685,8 @@
   "admin.settings.tips.affiliate_min_withdraw_usd": "可提现余额达到这个金额才能申请提现，单位美元（50 即 $50）。除人民币外的其他币种也按这个数字。0 表示有余额即可提现。保存后立即生效。",
   "admin.settings.fields.affiliate_min_withdraw_cny": "最低提现金额（人民币）",
   "admin.settings.tips.affiliate_min_withdraw_cny": "人民币余额的最低提现金额，单位元，默认 300。",
-  "admin.affiliates.tab_settings": "返佣设置",
-  "admin.affiliates.settings.description": "推广者带来的用户付款时，按以下规则给推广者返佣。与「设置 → 用户 → 联盟推广」是同一份配置。",
+  "admin.affiliates.tab_settings": "联盟设置",
+  "admin.affiliates.settings.description": "联盟推广的总开关、返佣规则、邀请链接与提现设置。与「设置 → 用户 → 联盟推广」是同一份配置。",
   "admin.affiliates.settings.footnote": "修改只影响之后的付款，已发放的返佣金额不变；单独设置过返佣比例的推广者不受影响。",
   "admin.affiliates.detail.reward_held": "等待期中",
   "affiliates.earnings.pending": "等待期中：{amount}（最早 {date} 可提现）",
@@ -1694,5 +1694,8 @@
   "affiliates.status.held": "{date} 可提现",
   "affiliates.link.any_page": "在本站任意页面的链接后加上 {param} 也能邀请，比如分享定价页或某篇博客。",
   "admin.settings.fields.affiliate_invite_param": "邀请链接参数名",
-  "admin.settings.tips.affiliate_invite_param": "邀请链接里携带邀请码的参数，默认 ref，即 ?ref=邀请码；可加在本站任意页面后面。只能用字母开头，包含字母、数字、_ 或 -，不能以 utm_ 开头。修改后旧参数的链接不再记录邀请，已发出的链接会失效。"
+  "admin.settings.tips.affiliate_invite_param": "邀请链接里携带邀请码的参数，默认 ref，即 ?ref=邀请码；可加在本站任意页面后面。只能用字母开头，包含字母、数字、_ 或 -，不能以 utm_ 开头。修改后旧参数的链接不再记录邀请，已发出的链接会失效。",
+  "admin.settings.fields.affiliate_reserved_codes": "邀请码保留关键词",
+  "admin.settings.tips.affiliate_reserved_codes": "一行一个，比如品牌名。推广者自定义的邀请码不能包含这些词：不区分大小写，忽略 - 和 _（填 shipany 时，Ship-Any2025 也不能用）。只影响之后新建或修改的邀请码。",
+  "affiliates.errors.reserved_code": "该邀请码包含保留词，请换一个。"
 }

@@ -538,6 +538,14 @@ export function getSettings(): Setting[] {
       tab: 'user',
     },
     {
+      name: 'affiliate_reserved_codes',
+      title: 'Reserved invite code words',
+      type: 'textarea',
+      placeholder: 'shipany\nofficial\nadmin',
+      group: 'affiliates',
+      tab: 'user',
+    },
+    {
       name: 'affiliate_hold_days',
       title: 'Hold period (days)',
       type: 'number',

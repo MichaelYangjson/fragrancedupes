@@ -49,11 +49,13 @@ exports, permission codes, and behavior that changes for end users.
 ## 2026-11-14: Affiliate program (off by default)
 
 A referral program behind one master switch (`affiliates_enabled`, at the
-top of Settings → Users → Affiliates and of the Reward settings tab of
+top of Settings → Users → Affiliates and of the Program settings tab of
 `/admin/affiliates`). While it is off nothing runs: no invites recorded, no
 coupons, no rewards on payments. Users apply at `/settings/affiliates` (reviewed at
 `/admin/affiliates`, or approved at once with auto approve), share invite
-links (`?ref=<code>` on any page, the parameter name being a setting, or `/i/<code>`) and coupon codes. When a buyer they
+links (`?ref=<code>` on any page, the parameter name being a setting, or `/i/<code>`; an admin can
+reserve words, such as brand names, that affiliates' own codes may not
+contain) and coupon codes. When a buyer they
 referred pays (used their coupon, or signed up through their link), they
 earn by the rule set at Settings → Users → Affiliates:
 
@@ -67,7 +69,7 @@ admin pays by hand and marks it done. A cash reward becomes withdrawable
 after a hold period (default 30 days, so a refund or chargeback in that
 window is revoked before any payout), and only once the balance reaches the
 minimum (default $50 / ¥300). Both are settings; the rules can also be
-edited on the Reward settings tab of `/admin/affiliates` (needs the settings
+edited on the Program settings tab of `/admin/affiliates` (needs the settings
 permissions). Credits go straight to the
 affiliate's account. A refund revokes the reward (credits as far as
 unspent). Coupons only discount the buyer (1% up to an admin max, default

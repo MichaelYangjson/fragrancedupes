@@ -466,7 +466,7 @@ live in `src/config/pricing.ts` (like the main plans): edit the
 ### Affiliates (referral program)
 
 Off until its master switch (`affiliates_enabled`, top of Settings → Users →
-Affiliates, also on the Reward settings tab of `/admin/affiliates`) is on;
+Affiliates, also on the Program settings tab of `/admin/affiliates`) is on;
 while off, `planAffiliateReward()` grants nothing, sign-up records no invite
 and checkout takes no coupon (refunds still revoke). Users apply at
 `/settings/affiliates`; an admin approves at `/admin/affiliates` (or turn on
@@ -487,7 +487,9 @@ auto approve). Public page: `/affiliates`.
   setting `affiliate_invite_param`, default `ref`) or the short
   `/i/<code>`. `src/server.ts` keeps the code in a cookie (`ivt`) only when
   it is an approved affiliate's (so `?ref=producthunt` never replaces a real
-  invite), and the sign-up hook records `affiliate_invite`.
+  invite), and the sign-up hook records `affiliate_invite`. An affiliate's
+  own codes may not contain the admin's reserved words
+  (`affiliate_reserved_codes`, e.g. brand names).
 - Coupons are only the buyer's discount (1% to the admin max), applied at
   checkout (`resolveCheckoutDiscount` in `src/server/affiliates.ts`) and
   recorded on the order. Never apply one on a provider that charges its own
@@ -497,7 +499,7 @@ auto approve). Public page: `/affiliates`.
   `available_at` when it is earned (null = right away), so a later change
   only affects later payments. Minimum payouts are settings too
   (`affiliate_min_withdraw_usd` / `_cny`). The same settings are editable on
-  the Reward settings tab of `/admin/affiliates`.
+  the Program settings tab of `/admin/affiliates`.
 - Withdrawals (cash only) reserve the balance while pending;
   `createWithdraw` guards "one pending" and "never above the balance" inside
   `atomic()`. Admins pay by hand, then mark them `success` (or `rejected`,
