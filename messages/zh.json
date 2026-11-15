@@ -1396,7 +1396,7 @@
   "affiliates.links.mode_coupon_tip": "无论默认码是什么，访客始终获得这个优惠码。",
   "affiliates.links.mode_none_tip": "访客不享受折扣。通过该链接注册的用户仍记为你的邀请，他们付款后你照常获得返佣。",
   "affiliates.links.coupon_select": "优惠码",
-  "affiliates.links.coupon_option": "{code} · {discount}% 折扣",
+  "affiliates.links.coupon_option": "{code} · 买家立减 {discount}%",
   "affiliates.links.no_coupons": "你还没有优惠码，请先创建一个再绑定到链接。",
   "affiliates.links.default_tip": "会作为邀请链接展示在联盟推广首页。",
   "affiliates.links.saved": "邀请链接已保存",
@@ -1665,5 +1665,6 @@
   "affiliates.errors.reserved_code": "该邀请码包含保留词，请换一个。",
   "affiliates.errors.reserved_coupon_code": "该优惠码包含保留词，请换一个。",
   "landing.pricing.coupon_first_only": "优惠码仅限首次购买使用。",
-  "landing.pricing.coupon_scope_note": "优惠码仅适用于首次一次性购买，不适用于订阅。"
+  "landing.pricing.coupon_scope_note": "优惠码仅适用于首次一次性购买，不适用于订阅。",
+  "admin.affiliates.coupon_share": "让利 {share}%"
 }

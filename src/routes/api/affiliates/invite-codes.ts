@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { affiliateRouteUser } from '@/server/affiliates';
 
+import { getAffiliateCommissionPercent } from '@/config/affiliates';
 import {
   createInviteCode,
   deleteInviteCode,
@@ -28,6 +29,9 @@ async function GET({ request }: { request: Request }) {
     ]);
     return respData({
       inviteParam: rule.inviteParam,
+      commissionPercent: affiliate
+        ? getAffiliateCommissionPercent(affiliate, rule)
+        : 0,
       affiliate: affiliate
         ? { approved: isAffiliateApproved(affiliate) }
         : null,

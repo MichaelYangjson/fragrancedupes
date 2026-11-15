@@ -1396,7 +1396,7 @@
   "affiliates.links.mode_coupon_tip": "Visitors always get this coupon, whatever your default is.",
   "affiliates.links.mode_none_tip": "Visitors get no discount. People who sign up through the link are still your referrals, and you earn on their payments.",
   "affiliates.links.coupon_select": "Coupon",
-  "affiliates.links.coupon_option": "{code} · {discount}% off",
+  "affiliates.links.coupon_option": "{code} · buyer saves {discount}%",
   "affiliates.links.no_coupons": "You have no coupons yet. Create one first to pin it to a link.",
   "affiliates.links.default_tip": "Shown as your invite link on the affiliate dashboard.",
   "affiliates.links.saved": "Invite link saved",
@@ -1665,5 +1665,6 @@
   "affiliates.errors.reserved_code": "This invite code contains a reserved word. Please choose another.",
   "affiliates.errors.reserved_coupon_code": "This coupon code contains a reserved word. Please choose another.",
   "landing.pricing.coupon_first_only": "Coupons apply to your first purchase only.",
-  "landing.pricing.coupon_scope_note": "Coupons apply to a first one-time purchase, not to subscriptions."
+  "landing.pricing.coupon_scope_note": "Coupons apply to a first one-time purchase, not to subscriptions.",
+  "admin.affiliates.coupon_share": "shares {share}%"
 }

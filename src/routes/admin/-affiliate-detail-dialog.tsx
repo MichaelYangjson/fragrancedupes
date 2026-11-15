@@ -404,7 +404,9 @@ export function AffiliateDetailDialog({
                       </Badge>
                     )}
                     <span className="text-muted-foreground text-xs">
-                      -{c.discountPercent}%
+                      {m['admin.affiliates.coupon_share']({
+                        share: c.discountPercent,
+                      })}
                     </span>
                   </li>
                 ))}

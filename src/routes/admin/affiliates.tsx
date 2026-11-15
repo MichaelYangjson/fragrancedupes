@@ -474,7 +474,9 @@ function AffiliatesAdminPage() {
           codes={r.coupons.map((c) => ({
             code: c.code,
             isDefault: c.isDefault,
-            note: `-${c.discountPercent}%`,
+            note: m['admin.affiliates.coupon_share']({
+              share: c.discountPercent,
+            }),
           }))}
           showNote
         />
@@ -977,7 +979,9 @@ function AffiliatesAdminPage() {
                         </Badge>
                       )}
                       <span className="text-muted-foreground text-xs">
-                        -{c.discountPercent}%
+                        {m['admin.affiliates.coupon_share']({
+                          share: c.discountPercent,
+                        })}
                       </span>
                     </li>
                   ))}

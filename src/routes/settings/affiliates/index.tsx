@@ -77,9 +77,9 @@ type AffiliateUser = {
   inviteCode: string | null;
   inviteCodeCount: number;
   inviteCouponCode: string | null;
-  inviteCouponDiscountPercent: number;
+  inviteCouponSharePercent: number;
   couponCode: string | null;
-  couponDiscountPercent: number;
+  couponSharePercent: number;
   couponCount: number;
 };
 
@@ -337,7 +337,7 @@ function AffiliatesPage() {
                     code: affiliate.inviteCouponCode,
                     discount: couponSplit(
                       affiliate.commissionPercent,
-                      affiliate.inviteCouponDiscountPercent
+                      affiliate.inviteCouponSharePercent
                     ).buyer,
                   })
                 : m['affiliates.link.tracking_only']()}
@@ -401,10 +401,10 @@ function AffiliatesPage() {
             <p className="text-muted-foreground text-sm">
               {affiliate.couponCode
                 ? m['affiliates.coupon.discount']({
-                    share: affiliate.couponDiscountPercent,
+                    share: affiliate.couponSharePercent,
                     ...couponSplit(
                       affiliate.commissionPercent,
-                      affiliate.couponDiscountPercent
+                      affiliate.couponSharePercent
                     ),
                   })
                 : m['affiliates.coupon.empty_hint']()}

@@ -87,14 +87,16 @@ async function GET({ request }: { request: Request }) {
             status: affiliate.status,
             approved,
             applyReason: affiliate.applyReason,
-            // cash_percent: this affiliate's rate (their own or the rule's).
+            // This affiliate's rate (their own or the rule's).
             commissionPercent: getAffiliateCommissionPercent(affiliate, rule),
             inviteCode: defaultInviteCode?.code ?? null,
             inviteCodeCount: inviteCodes.length,
             inviteCouponCode: inviteCoupon?.couponCode ?? null,
-            inviteCouponDiscountPercent: inviteCoupon?.discountPercent ?? 0,
+            // Coupon shares (% of the commission given to the buyer); the
+            // page splits them with commissionPercent.
+            inviteCouponSharePercent: inviteCoupon?.sharePercent ?? 0,
             couponCode: defaultCoupon?.code ?? null,
-            couponDiscountPercent: defaultCoupon?.discountPercent ?? 0,
+            couponSharePercent: defaultCoupon?.discountPercent ?? 0,
             couponCount: coupons.length,
           }
         : null,

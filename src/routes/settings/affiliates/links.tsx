@@ -32,6 +32,7 @@ import {
   affiliateErrorMessage,
   BackToAffiliates,
   copyText,
+  couponSplit,
   inviteLinkOf,
 } from './-shared';
 
@@ -57,6 +58,8 @@ type InviteCodesResponse = {
   inviteCodes: InviteCode[];
   coupons: Coupon[];
   inviteParam?: string;
+  /** This affiliate's commission %; a coupon gives the buyer a share of it. */
+  commissionPercent?: number;
 };
 
 const MODES: CouponMode[] = ['default', 'coupon', 'none'];
@@ -74,10 +77,10 @@ function modeTip(mode: CouponMode) {
   return m['affiliates.links.mode_default_tip']();
 }
 
-function couponLabel(coupon: Coupon) {
+function couponLabel(coupon: Coupon, commissionPercent: number) {
   return m['affiliates.links.coupon_option']({
     code: coupon.code,
-    discount: coupon.discountPercent,
+    discount: couponSplit(commissionPercent, coupon.discountPercent).buyer,
   });
 }
 
@@ -95,6 +98,7 @@ function InviteLinksPage() {
     queryKey: ['affiliate-invite-codes'],
     queryFn: () => apiGet<InviteCodesResponse>('/api/affiliates/invite-codes'),
   });
+  const commissionPercent = query.data?.commissionPercent ?? 0;
   const affiliate = query.data?.affiliate;
   const inviteCodes = query.data?.inviteCodes ?? [];
   const coupons = query.data?.coupons ?? [];
@@ -298,9 +302,9 @@ function InviteLinksPage() {
                   </div>
                   <p className="text-muted-foreground text-sm">
                     {row.couponMode === 'coupon' && bound
-                      ? couponLabel(bound)
+                      ? couponLabel(bound, commissionPercent)
                       : row.couponMode === 'default' && defaultCoupon
-                        ? `${modeLabel('default')} · ${couponLabel(defaultCoupon)}`
+                        ? `${modeLabel('default')} · ${couponLabel(defaultCoupon, commissionPercent)}`
                         : modeLabel(row.couponMode)}
                   </p>
                   {row.isDefault ? (
@@ -392,7 +396,7 @@ function InviteLinksPage() {
                     <SelectContent>
                       {coupons.map((coupon) => (
                         <SelectItem key={coupon.id} value={coupon.id}>
-                          {couponLabel(coupon)}
+                          {couponLabel(coupon, commissionPercent)}
                         </SelectItem>
                       ))}
                     </SelectContent>
