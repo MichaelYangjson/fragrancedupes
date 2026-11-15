@@ -5,6 +5,7 @@ import {
   createInviteCode,
   deleteInviteCode,
   findAffiliateUserByUserId,
+  getRewardRule,
   isAffiliateApproved,
   listAffiliateCoupons,
   listInviteCodes,
@@ -19,12 +20,14 @@ async function GET({ request }: { request: Request }) {
   if ('response' in gate) return gate.response;
   const userId = gate.user.id;
   try {
-    const [affiliate, inviteCodes, coupons] = await Promise.all([
+    const [affiliate, inviteCodes, coupons, rule] = await Promise.all([
       findAffiliateUserByUserId(userId),
       listInviteCodes({ userId }),
       listAffiliateCoupons({ userId }),
+      getRewardRule(),
     ]);
     return respData({
+      inviteParam: rule.inviteParam,
       affiliate: affiliate
         ? { approved: isAffiliateApproved(affiliate) }
         : null,

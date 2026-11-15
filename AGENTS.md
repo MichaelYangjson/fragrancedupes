@@ -483,9 +483,11 @@ auto approve). Public page: `/affiliates`.
   order's atomic write, keyed `aff_<orderNo>` (one per order; in credits
   mode the affiliate's credit grant uses the same key). A refund revokes it
   and takes back unspent credits.
-- Invite links are `?ivt=<code>` on any page (the user center shows the
-  home page with it) or the short `/i/<code>`; `src/server.ts` keeps the
-  code in a cookie and the sign-up hook records `affiliate_invite`.
+- Invite links are `?<param>=<code>` on any page (param is the admin
+  setting `affiliate_invite_param`, default `ref`) or the short
+  `/i/<code>`. `src/server.ts` keeps the code in a cookie (`ivt`) only when
+  it is an approved affiliate's (so `?ref=producthunt` never replaces a real
+  invite), and the sign-up hook records `affiliate_invite`.
 - Coupons are only the buyer's discount (1% to the admin max), applied at
   checkout (`resolveCheckoutDiscount` in `src/server/affiliates.ts`) and
   recorded on the order. Never apply one on a provider that charges its own

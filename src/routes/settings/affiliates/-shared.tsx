@@ -31,13 +31,13 @@ export function formatAmounts(list?: CurrencyAmount[] | null) {
 
 /** The shareable URL of an invite code. */
 /**
- * An invite link: the home page with `?ivt=<code>`. The parameter works on
- * any page of the site (src/server.ts), so affiliates can append it to the
- * page they want to share; `/i/<code>` stays as a short form.
+ * An invite link: the home page with `?<param>=<code>` (param is an admin
+ * setting, default `ref`). It works on any page of the site (src/server.ts),
+ * so affiliates can append it to the page they want to share.
  */
-export function inviteLinkOf(code: string) {
+export function inviteLinkOf(code: string, param = 'ref') {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return `${origin}/?ivt=${encodeURIComponent(code)}`;
+  return `${origin}/?${param}=${encodeURIComponent(code)}`;
 }
 
 export async function copyText(text: string, successMessage: string) {

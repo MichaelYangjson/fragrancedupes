@@ -530,6 +530,14 @@ export function getSettings(): Setting[] {
       tab: 'user',
     },
     {
+      name: 'affiliate_invite_param',
+      title: 'Invite link parameter',
+      type: 'text',
+      placeholder: DEFAULT_AFFILIATE_REWARD_RULE.inviteParam,
+      group: 'affiliates',
+      tab: 'user',
+    },
+    {
       name: 'affiliate_hold_days',
       title: 'Hold period (days)',
       type: 'number',

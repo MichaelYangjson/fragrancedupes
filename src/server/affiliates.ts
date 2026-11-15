@@ -2,14 +2,19 @@ import { getAuth } from '@/core/auth';
 import {
   AFFILIATE_INVITE_CODE_PATTERN,
   AFFILIATE_INVITE_COOKIE,
+  getAffiliateRewardRule,
   percentOf,
 } from '@/config/affiliates';
+import { isUserFeatureOn } from '@/config/user-features';
 import {
+  findAffiliateUserByInviteCode,
   getInviteLinkCouponForPurchase,
   getReferralCouponForPurchase,
+  isAffiliateApproved,
   validateCouponForPurchase,
   type CouponValidation,
 } from '@/modules/affiliates/service';
+import { getAllConfigs } from '@/modules/config/service';
 import { getCookieFromHeader } from '@/lib/cookie';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { respErr } from '@/lib/resp';
@@ -35,6 +40,34 @@ export function inviteCodeFromRequest(request: Request): string {
     return '';
   }
   return AFFILIATE_INVITE_CODE_PATTERN.test(value) ? value : '';
+}
+
+/**
+ * The URL parameter that carries an invite code (admin setting, default
+ * `ref`), or null while the program is off.
+ */
+export async function activeInviteParam(): Promise<string | null> {
+  try {
+    const configs = await getAllConfigs();
+    if (!isUserFeatureOn(configs, 'affiliates_enabled')) return null;
+    return getAffiliateRewardRule(configs).inviteParam;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a visitor's `?<param>=<code>` is a real invite: an approved
+ * affiliate's code. Other values (e.g. `?ref=producthunt`) must not replace
+ * an invite the visitor already clicked.
+ */
+export async function isLiveInviteCode(code: string): Promise<boolean> {
+  if (!AFFILIATE_INVITE_CODE_PATTERN.test(code)) return false;
+  try {
+    return isAffiliateApproved(await findAffiliateUserByInviteCode(code));
+  } catch {
+    return false;
+  }
 }
 
 export function couponErrorMessage(error?: string) {

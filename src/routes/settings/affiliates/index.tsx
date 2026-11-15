@@ -275,7 +275,7 @@ function AffiliatesPage() {
   const rule = query.data?.rewardRule ?? null;
   const couponMax = rule?.couponMaxPercent ?? 0;
   const inviteLink = affiliate.inviteCode
-    ? inviteLinkOf(affiliate.inviteCode)
+    ? inviteLinkOf(affiliate.inviteCode, rule?.inviteParam)
     : '';
   const minWithdraw = reward?.minWithdraw ?? [];
   const balances = reward?.rewardBalances ?? [];
@@ -349,7 +349,7 @@ function AffiliatesPage() {
             {affiliate.inviteCode ? (
               <p className="text-muted-foreground text-xs">
                 {m['affiliates.link.any_page']({
-                  param: `?ivt=${affiliate.inviteCode}`,
+                  param: `?${rule?.inviteParam ?? 'ref'}=${affiliate.inviteCode}`,
                 })}
               </p>
             ) : null}

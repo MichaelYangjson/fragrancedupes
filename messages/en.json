@@ -1692,5 +1692,7 @@
   "affiliates.earnings.pending": "In hold period: {amount} (next available {date})",
   "affiliates.earnings.hold_tip": "Cash rewards can be withdrawn {days} days after the payment. A refunded order's reward is revoked.",
   "affiliates.status.held": "Available {date}",
-  "affiliates.link.any_page": "Adding {param} to any page link on this site works too, e.g. the pricing page or a blog post."
+  "affiliates.link.any_page": "Adding {param} to any page link on this site works too, e.g. the pricing page or a blog post.",
+  "admin.settings.fields.affiliate_invite_param": "Invite link parameter",
+  "admin.settings.tips.affiliate_invite_param": "The URL parameter that carries the invite code. Default ref, i.e. ?ref=<code>, on any page of the site. A letter, then letters, digits, _ or -; not utm_*. Changing it stops links with the old parameter from recording invites."
 }

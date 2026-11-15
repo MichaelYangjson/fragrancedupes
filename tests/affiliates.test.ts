@@ -519,3 +519,14 @@ test('statistics rank affiliates in one currency', async () => {
   assert.ok(row);
   assert.equal(row.rewardAmount, 8600 + 2000 + 500);
 });
+
+test('invite link parameter: admin setting, default ref, validated', async () => {
+  const { getAffiliateRewardRule } = await import('../src/config/affiliates');
+  const param = (value?: string) =>
+    getAffiliateRewardRule({ affiliate_invite_param: value }).inviteParam;
+  assert.equal(param(), 'ref');
+  assert.equal(param(' via '), 'via');
+  assert.equal(param('invite_code'), 'invite_code');
+  for (const bad of ['', '1ref', 'utm_source', 'a b', 'x'.repeat(33), 'r&f'])
+    assert.equal(param(bad), 'ref', bad);
+});

@@ -56,6 +56,7 @@ type InviteCodesResponse = {
   affiliate: { approved: boolean } | null;
   inviteCodes: InviteCode[];
   coupons: Coupon[];
+  inviteParam?: string;
 };
 
 const MODES: CouponMode[] = ['default', 'coupon', 'none'];
@@ -227,7 +228,7 @@ function InviteLinksPage() {
       ) : (
         <div className="space-y-3">
           {inviteCodes.map((row) => {
-            const link = inviteLinkOf(row.code);
+            const link = inviteLinkOf(row.code, query.data?.inviteParam);
             const bound = coupons.find((c) => c.id === row.couponId);
             return (
               <Card key={row.id}>
@@ -344,7 +345,7 @@ function InviteLinksPage() {
               </p>
               {inviteCode.trim() ? (
                 <p className="text-muted-foreground truncate font-mono text-xs">
-                  {inviteLinkOf(inviteCode.trim())}
+                  {inviteLinkOf(inviteCode.trim(), query.data?.inviteParam)}
                 </p>
               ) : null}
             </div>

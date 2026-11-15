@@ -784,7 +784,7 @@ export const affiliateCoupon = table(
   (t) => [index('idx_affiliate_coupon_user').on(t.userId)]
 );
 
-// Invite links (`/i/<code>` or `?ivt=<code>`), one per channel. `couponMode`:
+// Invite links (`?ref=<code>` on any page, or `/i/<code>`), one per channel. `couponMode`:
 // 'default' (the affiliate's default coupon), 'coupon' (pinned `couponId`) or
 // 'none' (no coupon; the referral still earns).
 export const affiliateInviteCode = table(

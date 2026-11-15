@@ -15,6 +15,7 @@ import {
 } from './lib/cookie';
 import { baseLocale, locales } from './paraglide/runtime.js';
 import { paraglideMiddleware } from './paraglide/server.js';
+import { activeInviteParam, isLiveInviteCode } from './server/affiliates';
 
 // On Cloudflare Workers, stash the binding env (D1, ASSETS, …) on globalThis
 // so synchronous code paths (e.g. the db() singleton with DATABASE_PROVIDER=d1)
@@ -96,14 +97,15 @@ function withPoweredBy(response: Response): Response {
   }
 }
 
-// Affiliate invite links: `/i/<code>` (or `/<locale>/i/<code>`) redirects home
-// with `?ivt=<code>`; any page with `?ivt=` remembers the code in a cookie
-// until sign-up, when the auth hook records the inviter→invitee relationship.
+// Affiliate invite links: any page with `?<param>=<code>` (param set by the
+// admin, default `ref`) remembers the code in a cookie until sign-up, when the
+// auth hook records the inviter→invitee relationship. `/i/<code>` (or
+// `/<locale>/i/<code>`) is a short form that redirects home with the param.
 function inviteCookie(code: string): string {
   return `${AFFILIATE_INVITE_COOKIE}=${encodeURIComponent(code)}; Max-Age=${AFFILIATE_INVITE_COOKIE_MAX_AGE}; Path=/; SameSite=Lax`;
 }
 
-function handleInviteShortlink(req: Request): Response | null {
+async function handleInviteShortlink(req: Request): Promise<Response | null> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return null;
   const url = new URL(req.url);
   const match = url.pathname.match(/^(?:\/([^/]+))?\/i\/([^/]+)\/?$/);
@@ -111,20 +113,37 @@ function handleInviteShortlink(req: Request): Response | null {
   const [, localeSeg, code] = match;
   if (localeSeg && !locales.includes(localeSeg as never)) return null;
   if (!AFFILIATE_INVITE_CODE_PATTERN.test(code)) return null;
+  const param = await activeInviteParam();
+  if (!param) return null; // program off: a normal 404
   const base = localeSeg && localeSeg !== baseLocale ? `/${localeSeg}` : '/';
   const target = new URL(base, url.origin);
   url.searchParams.forEach((value, key) => {
-    if (key !== AFFILIATE_INVITE_COOKIE) target.searchParams.set(key, value);
+    if (key !== param) target.searchParams.set(key, value);
   });
-  target.searchParams.set(AFFILIATE_INVITE_COOKIE, code);
+  target.searchParams.set(param, code);
   // Relative Location: behind a proxy url.origin may be an internal host.
+  // The landing request sets the cookie once it has checked the code.
   return new Response(null, {
     status: 302,
-    headers: {
-      location: target.pathname + target.search,
-      'set-cookie': inviteCookie(code),
-    },
+    headers: { location: target.pathname + target.search },
   });
+}
+
+/** The invite code a request carries in the invite param, if it is live. */
+async function inviteCodeToRemember(
+  params: URLSearchParams,
+  cookieHeader: string | null
+): Promise<string | null> {
+  if (!params.toString()) return null;
+  const param = await activeInviteParam();
+  const code = param ? params.get(param) : null;
+  if (
+    !code ||
+    getCookieFromHeader(cookieHeader, AFFILIATE_INVITE_COOKIE) === code ||
+    !(await isLiveInviteCode(code))
+  )
+    return null;
+  return code;
 }
 
 // Custom server entry — wraps every request in a db scope (one db client per
@@ -133,11 +152,13 @@ function handleInviteShortlink(req: Request): Response | null {
 export default {
   async fetch(req: Request): Promise<Response> {
     await ensureCloudflareEnv();
-    const inviteRedirect = handleInviteShortlink(req);
-    if (inviteRedirect) return withPoweredBy(inviteRedirect);
     // Wrap the whole request so anything before/after the handler shares
     // the same db client too.
-    return runWithDbScope(() => handleRequest(req));
+    return runWithDbScope(async () => {
+      const inviteRedirect = await handleInviteShortlink(req);
+      if (inviteRedirect) return withPoweredBy(inviteRedirect);
+      return handleRequest(req);
+    });
   },
 };
 
@@ -149,14 +170,10 @@ async function handleRequest(req: Request): Promise<Response> {
   // stamp them onto the user row. Never overwrite an existing cookie.
   const params = new URL(req.url).searchParams;
   const cookieHeader = req.headers.get('cookie');
-  // An invite link click: the latest one wins (last-touch), like `/i/<code>`.
-  const ivt = params.get(AFFILIATE_INVITE_COOKIE);
-  if (
-    ivt &&
-    AFFILIATE_INVITE_CODE_PATTERN.test(ivt) &&
-    getCookieFromHeader(cookieHeader, AFFILIATE_INVITE_COOKIE) !== ivt
-  ) {
-    response.headers.append('Set-Cookie', inviteCookie(ivt));
+  // An invite link click: the latest one wins (last-touch).
+  const inviteCode = await inviteCodeToRemember(params, cookieHeader);
+  if (inviteCode) {
+    response.headers.append('Set-Cookie', inviteCookie(inviteCode));
   }
   for (const key of UTM_COOKIE_KEYS) {
     const value = params.get(key);

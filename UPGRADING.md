@@ -53,7 +53,7 @@ top of Settings → Users → Affiliates and of the Reward settings tab of
 `/admin/affiliates`). While it is off nothing runs: no invites recorded, no
 coupons, no rewards on payments. Users apply at `/settings/affiliates` (reviewed at
 `/admin/affiliates`, or approved at once with auto approve), share invite
-links (`/i/<code>` or `?ivt=<code>`) and coupon codes. When a buyer they
+links (`?ref=<code>` on any page, the parameter name being a setting, or `/i/<code>`) and coupon codes. When a buyer they
 referred pays (used their coupon, or signed up through their link), they
 earn by the rule set at Settings → Users → Affiliates:
 
