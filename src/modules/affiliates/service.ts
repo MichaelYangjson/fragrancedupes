@@ -153,11 +153,16 @@ async function validateInviteCodeInput(input: string): Promise<{
   const code = input.trim();
   if (!AFFILIATE_INVITE_CODE_PATTERN.test(code))
     return { error: 'invalid_code' };
+  if (await hasReservedWord(code)) return { error: 'reserved_code' };
+  return { code };
+}
+
+/** Whether a code an affiliate picks contains an admin-reserved word. */
+async function hasReservedWord(code: string): Promise<boolean> {
   const reserved = parseReservedInviteWords(
     (await getAllConfigs()).affiliate_reserved_codes
   );
-  if (isReservedInviteCode(code, reserved)) return { error: 'reserved_code' };
-  return { code };
+  return isReservedInviteCode(code, reserved);
 }
 
 async function findInviteCodeRow(inviteCode: string) {
@@ -523,6 +528,8 @@ export async function createCoupon({
   });
   if (!settings.code || settings.discount === undefined)
     return { ok: false, error: settings.error || 'invalid_coupon' };
+  if (await hasReservedWord(settings.code))
+    return { ok: false, error: 'reserved_code' };
 
   if (await findAffiliateCouponByCode(settings.code))
     return { ok: false, error: 'code_taken' };
@@ -575,13 +582,16 @@ export async function updateCoupon({
     return { ok: false, error: settings.error || 'invalid_coupon' };
 
   const [current] = await db()
-    .select({ id: affiliateCoupon.id })
+    .select({ id: affiliateCoupon.id, code: affiliateCoupon.code })
     .from(affiliateCoupon)
     .where(
       and(eq(affiliateCoupon.id, couponId), eq(affiliateCoupon.userId, userId))
     )
     .limit(1);
   if (!current) return { ok: false, error: 'not_found' };
+  // Only a new code is checked: changing an existing one's discount is fine.
+  if (settings.code !== current.code && (await hasReservedWord(settings.code)))
+    return { ok: false, error: 'reserved_code' };
 
   const sameCode = await findAffiliateCouponByCode(settings.code);
   if (sameCode && sameCode.id !== couponId)

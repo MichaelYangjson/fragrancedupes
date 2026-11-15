@@ -78,7 +78,7 @@ export function isValidInviteParam(name: string): boolean {
 }
 
 /**
- * Words an affiliate's own invite code may not contain (setting
+ * Words an affiliate's own invite or coupon code may not contain (setting
  * `affiliate_reserved_codes`, one per line), e.g. brand names. Compared
  * without case, `-` or `_`, so `Ship-Any2025` hits `shipany`.
  */

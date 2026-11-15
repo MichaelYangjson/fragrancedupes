@@ -552,5 +552,32 @@ test('invite codes may not contain reserved words', async () => {
     inviteCode: 'shipany-vip',
   });
   assert.equal(renamed.error, 'reserved_code');
+
+  // Coupons too; a coupon that already has the word can still change its
+  // discount.
+  const coupon = (couponCode: string) =>
+    affiliates.createCoupon({ userId: 'aff', couponCode, discountPercent: 5 });
+  assert.equal((await coupon('SHIPANY10')).error, 'reserved_code');
+  assert.equal((await coupon('OFFICIAL_5')).error, 'reserved_code');
+  assert.deepEqual(await coupon('FRIENDS5'), { ok: true });
+  const coupons = await affiliates.listAffiliateCoupons({ userId: 'aff' });
+  const friends = coupons.find((c) => c.code === 'FRIENDS5')!;
+  const renamedCoupon = await affiliates.updateCoupon({
+    userId: 'aff',
+    couponId: friends.id,
+    couponCode: 'SHIP-ANY',
+    discountPercent: 5,
+  });
+  assert.equal(renamedCoupon.error, 'reserved_code');
+  await saveConfigs({ affiliate_reserved_codes: 'friends' });
+  assert.deepEqual(
+    await affiliates.updateCoupon({
+      userId: 'aff',
+      couponId: friends.id,
+      couponCode: 'FRIENDS5',
+      discountPercent: 8,
+    }),
+    { ok: true }
+  );
   await saveConfigs({ affiliate_reserved_codes: '' });
 });

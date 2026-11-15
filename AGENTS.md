@@ -488,7 +488,7 @@ auto approve). Public page: `/affiliates`.
   `/i/<code>`. `src/server.ts` keeps the code in a cookie (`ivt`) only when
   it is an approved affiliate's (so `?ref=producthunt` never replaces a real
   invite), and the sign-up hook records `affiliate_invite`. An affiliate's
-  own codes may not contain the admin's reserved words
+  own invite and coupon codes may not contain the admin's reserved words
   (`affiliate_reserved_codes`, e.g. brand names).
 - Coupons are only the buyer's discount (1% to the admin max), applied at
   checkout (`resolveCheckoutDiscount` in `src/server/affiliates.ts`) and

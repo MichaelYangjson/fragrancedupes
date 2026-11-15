@@ -1695,7 +1695,8 @@
   "affiliates.link.any_page": "Adding {param} to any page link on this site works too, e.g. the pricing page or a blog post.",
   "admin.settings.fields.affiliate_invite_param": "Invite link parameter",
   "admin.settings.tips.affiliate_invite_param": "The URL parameter that carries the invite code. Default ref, i.e. ?ref=<code>, on any page of the site. A letter, then letters, digits, _ or -; not utm_*. Changing it stops links with the old parameter from recording invites.",
-  "admin.settings.fields.affiliate_reserved_codes": "Reserved invite code words",
-  "admin.settings.tips.affiliate_reserved_codes": "One per line, e.g. brand names. An affiliate's own invite code may not contain any of them, ignoring case, - and _ (with shipany, Ship-Any2025 is refused too). Only affects codes created or changed later.",
-  "affiliates.errors.reserved_code": "This invite code contains a reserved word. Please choose another."
+  "admin.settings.fields.affiliate_reserved_codes": "Reserved words for invite and coupon codes",
+  "admin.settings.tips.affiliate_reserved_codes": "One per line, e.g. brand names. An affiliate's own invite and coupon codes may not contain any of them, ignoring case, - and _ (with shipany, Ship-Any2025 is refused too). Only affects codes created or renamed later.",
+  "affiliates.errors.reserved_code": "This invite code contains a reserved word. Please choose another.",
+  "affiliates.errors.reserved_coupon_code": "This coupon code contains a reserved word. Please choose another."
 }
