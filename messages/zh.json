@@ -1691,5 +1691,6 @@
   "admin.affiliates.detail.reward_held": "等待期中",
   "affiliates.earnings.pending": "等待期中：{amount}（最早 {date} 可提现）",
   "affiliates.earnings.hold_tip": "现金返佣在付款 {days} 天后可提现，订单退款后对应返佣会被收回。",
-  "affiliates.status.held": "{date} 可提现"
+  "affiliates.status.held": "{date} 可提现",
+  "affiliates.link.any_page": "在本站任意页面的链接后加上 {param} 也能邀请，比如分享定价页或某篇博客。"
 }

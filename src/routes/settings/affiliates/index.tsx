@@ -346,6 +346,13 @@ function AffiliatesPage() {
                   })
                 : m['affiliates.link.tracking_only']()}
             </p>
+            {affiliate.inviteCode ? (
+              <p className="text-muted-foreground text-xs">
+                {m['affiliates.link.any_page']({
+                  param: `?ivt=${affiliate.inviteCode}`,
+                })}
+              </p>
+            ) : null}
             {affiliate.inviteCodeCount > 1 ? (
               <p className="text-muted-foreground text-xs">
                 {m['affiliates.link.count']({
