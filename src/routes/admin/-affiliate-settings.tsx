@@ -58,6 +58,8 @@ export function AffiliateSettings({ canWrite }: { canWrite: boolean }) {
       toast.success(m['admin.settings.save_success']());
       queryClient.invalidateQueries({ queryKey: ['admin-config'] });
       queryClient.invalidateQueries({ queryKey: ['admin-affiliates'] });
+      // The master switch shows/hides public pages and nav entries.
+      queryClient.invalidateQueries({ queryKey: ['public-config'] });
     },
     onError: (err: Error) =>
       toast.error(err?.message || m['admin.settings.save_error']()),

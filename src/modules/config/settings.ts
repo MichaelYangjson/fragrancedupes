@@ -437,16 +437,17 @@ export function getSettings(): Setting[] {
       tab: 'user',
       defaultValue: String(USER_FEATURES.tickets_enabled),
     },
+
+    // ─── Users / Affiliates ──────────────────────────────────────────
     {
+      // Master switch, first in the group (also on /admin/affiliates).
       name: 'affiliates_enabled',
-      title: 'Affiliates',
+      title: 'Enable the affiliate program',
       type: 'switch',
-      group: 'user_features',
+      group: 'affiliates',
       tab: 'user',
       defaultValue: String(USER_FEATURES.affiliates_enabled),
     },
-
-    // ─── Users / Affiliates ──────────────────────────────────────────
     {
       name: 'affiliate_auto_approve',
       title: 'Approve applications automatically',

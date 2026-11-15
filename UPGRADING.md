@@ -48,8 +48,10 @@ exports, permission codes, and behavior that changes for end users.
 
 ## 2026-11-14: Affiliate program (off by default)
 
-A referral program, switched at Settings → Users → User Features →
-Affiliates. Users apply at `/settings/affiliates` (reviewed at
+A referral program behind one master switch (`affiliates_enabled`, at the
+top of Settings → Users → Affiliates and of the Reward settings tab of
+`/admin/affiliates`). While it is off nothing runs: no invites recorded, no
+coupons, no rewards on payments. Users apply at `/settings/affiliates` (reviewed at
 `/admin/affiliates`, or approved at once with auto approve), share invite
 links (`/i/<code>` or `?ivt=<code>`) and coupon codes. When a buyer they
 referred pays (used their coupon, or signed up through their link), they
@@ -98,8 +100,8 @@ lasts for the life of the subscription.
       `admin.affiliates.read` / `admin.affiliates.write` go to roles as
       needed; `admin.affiliates.reward` and `admin.affiliates.withdraw` move
       money, so grant them only to the people who pay affiliates.
-- [ ] To run the program: set the rules at Settings → Users → Affiliates,
-      then turn on Settings → Users → User Features → Affiliates.
+- [ ] To run the program: set the rules at Settings → Users → Affiliates
+      and turn on its master switch at the top.
 
 ## 2026-11-13: Stripe invoice links on first payments
 

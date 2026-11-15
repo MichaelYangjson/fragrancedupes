@@ -73,6 +73,7 @@ before(async () => {
 /** Admin settings → reward rule. Unset keys fall back to the defaults. */
 async function setRule(values: Record<string, string>) {
   await saveConfigs({
+    affiliates_enabled: 'true',
     affiliate_reward_mode: '',
     affiliate_reward_percent: '',
     affiliate_reward_fixed_usd: '',
@@ -209,6 +210,16 @@ test('default rule: 20% cash on the buyer’s first payment only', async () => {
   // The affiliate's own purchase with their code earns nothing.
   const own = await pay('aff', { discountCode: 'SAVE10' });
   assert.equal(await rewardOf(own), undefined);
+});
+
+test('master switch off: payments earn nothing', async () => {
+  await setRule({
+    affiliates_enabled: 'false',
+    affiliate_reward_scope: 'every',
+  });
+  const orderNo = await pay('b1', { discountCode: 'SAVE10' });
+  assert.equal(await rewardOf(orderNo), undefined);
+  await setRule({});
 });
 
 test('invites: recorded once; invited buyers earn without a coupon', async () => {

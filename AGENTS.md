@@ -465,7 +465,10 @@ live in `src/config/pricing.ts` (like the main plans): edit the
 
 ### Affiliates (referral program)
 
-Off until Settings → Users → User Features → Affiliates. Users apply at
+Off until its master switch (`affiliates_enabled`, top of Settings → Users →
+Affiliates, also on the Reward settings tab of `/admin/affiliates`) is on;
+while off, `planAffiliateReward()` grants nothing, sign-up records no invite
+and checkout takes no coupon (refunds still revoke). Users apply at
 `/settings/affiliates`; an admin approves at `/admin/affiliates` (or turn on
 auto approve). Public page: `/affiliates`.
 

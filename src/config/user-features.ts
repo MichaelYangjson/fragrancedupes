@@ -13,8 +13,10 @@ export const USER_FEATURES = {
   /** Support tickets: the page and the floating support button. */
   tickets_enabled: true,
   /**
-   * Affiliate program: invite links, coupon codes, commissions and payouts
-   * (/settings/affiliates, /affiliates). Off until the project runs one.
+   * Affiliate program master switch, set at Settings → Users → Affiliates
+   * (or the Reward settings tab of /admin/affiliates): invite links, coupon
+   * codes, rewards and payouts (/settings/affiliates, /affiliates). Off
+   * until the project runs one; while off, payments earn no rewards.
    */
   affiliates_enabled: false,
 } as const;

@@ -48,6 +48,7 @@ import {
   type NewAffiliateReward,
   type NewAffiliateWithdraw,
 } from '@/config/db/schema';
+import { isUserFeatureOn } from '@/config/user-features';
 import { getAllConfigs } from '@/modules/config/service';
 import { getNonceStr, getSnowId, getUuid } from '@/lib/hash';
 import { keywordMatch } from '@/lib/sql-search';
@@ -1330,10 +1331,15 @@ export async function planAffiliateReward(
     const charged = Math.max(paidOrder.amount || 0, 0);
     if (!userId || !orderNo || charged <= 0) return null;
 
+    // The program's master switch: off means no new rewards (refunds still
+    // revoke the ones already granted).
+    const configs = await getAllConfigs();
+    if (!isUserFeatureOn(configs, 'affiliates_enabled')) return null;
+
     const owner = await attributeOrder(paidOrder);
     if (!owner) return null;
 
-    const r = rule ?? (await getRewardRule());
+    const r = rule ?? getAffiliateRewardRule(configs);
     const [prior] = await db()
       .select({ total: count() })
       .from(order)
