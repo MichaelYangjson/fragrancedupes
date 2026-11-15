@@ -573,16 +573,6 @@ export async function handleSubscriptionRenewal(
     subscriptionInfo.currentPeriodStart
   ).getTime()}`;
 
-  // Affiliate reward for the renewal, if the rule pays on repeat payments.
-  const affiliateReward = await planAffiliateReward({
-    userId: existingSub.userId,
-    orderNo: renewalOrderNo,
-    amount: paymentInfo?.paymentAmount || existingSub.amount,
-    currency: paymentInfo?.paymentCurrency || existingSub.currency,
-    paymentType: 'renew',
-    subscriptionNo: existingSub.subscriptionNo,
-  });
-
   const credits = existingSub.creditsAmount || 0;
   const newCredit: any = credits > 0 && {
     id: getUuid(),
@@ -669,7 +659,6 @@ export async function handleSubscriptionRenewal(
         paymentUserId: paymentInfo?.paymentUserId,
       }),
       newCredit && q.insert(credit).values(newCredit),
-      ...(affiliateReward ? affiliateReward(q) : []),
     ]);
     claimed = true;
   } catch (error) {

@@ -472,17 +472,15 @@ and checkout takes no coupon (refunds still revoke). Users apply at
 `/settings/affiliates`; an admin approves at `/admin/affiliates` (or turn on
 auto approve). Public page: `/affiliates`.
 
-- What affiliates earn is an admin setting (Settings → Users → Affiliates),
-  parsed by `getAffiliateRewardRule()` in `src/config/affiliates.ts`: cash as
-  a % of the amount paid (an affiliate may have their own %) or a fixed
-  amount per payment (USD / CNY); on the buyer's first payment, every
-  payment (renewals too), or the first N. The program pays cash only;
-  rewarding invites with credits is a separate feature.
-- A paid order belongs to the owner of the coupon it used (for a renewal:
-  the coupon its subscription started with), else to the buyer's inviter.
-  The reward is planned by `planAffiliateReward()` and written inside the
-  order's atomic write, keyed `aff_<orderNo>` (one per order). A refund
-  revokes it.
+- Kept deliberately simple (`src/config/affiliates.ts`): affiliates earn
+  cash, a % of the referred buyer's FIRST payment only (setting
+  `affiliate_reward_percent`, default 20, at most 50; an admin may give one
+  affiliate their own % under the same cap). Renewals and later payments
+  earn nothing. Rewarding invites with credits is a separate feature.
+- A paid order belongs to the owner of the coupon it used, else to the
+  buyer's inviter. The reward is planned by `planAffiliateReward()` and
+  written inside the order's atomic write, keyed `aff_<orderNo>` (one per
+  order). A refund revokes it.
 - Invite links are `?<param>=<code>` on any page (param is the admin
   setting `affiliate_invite_param`, default `ref`) or the short
   `/i/<code>`. `src/server.ts` keeps the code in a cookie (`ivt`) only when
@@ -490,10 +488,15 @@ auto approve). Public page: `/affiliates`.
   invite), and the sign-up hook records `affiliate_invite`. An affiliate's
   own invite and coupon codes may not contain the admin's reserved words
   (`affiliate_reserved_codes`, e.g. brand names).
-- Coupons are only the buyer's discount (1% to the admin max), applied at
-  checkout (`resolveCheckoutDiscount` in `src/server/affiliates.ts`) and
-  recorded on the order. Never apply one on a provider that charges its own
-  fixed price (Creem).
+- A coupon shares the commission: `affiliate_coupon.discount_percent` is
+  the share (0–100%) of the owner's commission the buyer gets off
+  (`couponDiscountFor`). The commission is then on the price before the
+  discount, minus the discount: 20% with a 30% share on $1000 → $60 off,
+  $140 earned. Applied at checkout (`resolveCheckoutDiscount` in
+  `src/server/affiliates.ts`), recorded on the order, and only on a
+  first, one-time purchase: never on a subscription (its discount would
+  carry into renewals that earn nothing) or on Creem (it charges its own
+  fixed price).
 - Cash rewards wait `holdDays` (setting `affiliate_hold_days`, default 30)
   before they count toward the withdrawable balance: each reward stores
   `available_at` when it is earned (null = right away), so a later change

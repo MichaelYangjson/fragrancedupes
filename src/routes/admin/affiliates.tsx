@@ -940,7 +940,7 @@ function AffiliatesAdminPage() {
                     type="number"
                     inputMode="numeric"
                     min={0}
-                    max={100}
+                    max={50}
                     step={1}
                     className="pr-8"
                     placeholder={m['admin.affiliates.commission_global']()}

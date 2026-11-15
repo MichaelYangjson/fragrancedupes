@@ -657,7 +657,7 @@ export const adminOperations: AdminOperation[] = [
       .object({
         id,
         status: z.enum(['pending', 'active', 'rejected']).optional(),
-        commissionPercent: z.number().int().min(0).max(100).optional(),
+        commissionPercent: z.number().int().min(0).max(50).optional(),
       })
       .strict()
   ),

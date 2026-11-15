@@ -1,41 +1,27 @@
 /**
  * Affiliate program rules.
  *
- * What an affiliate earns is set by an admin at Settings → Users → Affiliates
- * (read with `getAffiliateRewardRule(configs)`); the defaults below apply
- * until those settings are saved. A paid order belongs to an affiliate when
- * the buyer used their coupon code, or signed up through their invite link.
+ * Kept deliberately simple. An affiliate earns cash: a percentage of the
+ * buyer's FIRST payment (default 20%, at most 50%; an admin may give one
+ * affiliate their own percent within the same cap). Renewals and later
+ * payments earn nothing. A paid order belongs to the affiliate whose coupon
+ * it used, else to the buyer's inviter.
  *
- * - Mode: cash as a percentage of the amount paid, or a fixed amount per
- *   payment. The program pays cash only (no credits).
- * - Scope: the buyer's first payment only, every payment (subscription
- *   renewals included), or the first N payments.
- * - Coupons are a separate discount for the buyer (up to the max percent);
- *   they don't change the affiliate's reward.
- * - A refunded order revokes its reward.
- * - Cash rewards wait `holdDays` before they can be withdrawn, so a refund
- *   or chargeback in that window is revoked before any payout. Each reward
- *   keeps the hold it was earned with (`affiliate_reward.available_at`).
+ * Coupons share the commission with the buyer: an affiliate sets what share
+ * of their commission (0–100%) becomes the buyer's discount. With 20% and a
+ * 30% share, a $1000 first purchase costs $940 and earns the affiliate $140.
+ *
+ * A refunded order revokes its reward. Cash waits `holdDays` before it can be
+ * withdrawn (`affiliate_reward.available_at`), so a refund in that window is
+ * revoked before any payout.
  */
 
-export const AFFILIATE_REWARD_MODES = ['cash_percent', 'cash_fixed'] as const;
-export type AffiliateRewardMode = (typeof AFFILIATE_REWARD_MODES)[number];
-
-export const AFFILIATE_REWARD_SCOPES = ['first', 'every', 'first_n'] as const;
-export type AffiliateRewardScope = (typeof AFFILIATE_REWARD_SCOPES)[number];
+/** The highest commission percent (the rule's, or one affiliate's own). */
+export const AFFILIATE_MAX_COMMISSION_PERCENT = 50;
 
 export type AffiliateRewardRule = {
-  mode: AffiliateRewardMode;
-  /** cash_percent: % of the amount paid (an affiliate may have their own). */
+  /** % of the buyer's first payment (an affiliate may have their own). */
   percent: number;
-  /** cash_fixed: per payment, minor units, by order currency. */
-  fixedUsd: number;
-  fixedCny: number;
-  scope: AffiliateRewardScope;
-  /** first_n: how many of the buyer's payments earn. */
-  times: number;
-  /** Largest buyer discount an affiliate's coupon may give, %. */
-  couponMaxPercent: number;
   /** Days after the payment before a cash reward can be withdrawn. */
   holdDays: number;
   /** Smallest withdrawable balance, minor units, by currency. */
@@ -46,13 +32,7 @@ export type AffiliateRewardRule = {
 };
 
 export const DEFAULT_AFFILIATE_REWARD_RULE: AffiliateRewardRule = {
-  mode: 'cash_percent',
   percent: 20,
-  fixedUsd: 500, // $5
-  fixedCny: 3000, // ¥30
-  scope: 'first',
-  times: 3,
-  couponMaxPercent: 10,
   holdDays: 30,
   minWithdrawUsd: 5000, // $50
   minWithdrawCny: 30000, // ¥300
@@ -118,41 +98,12 @@ export function getAffiliateRewardRule(
 ): AffiliateRewardRule {
   const c = configs || {};
   const d = DEFAULT_AFFILIATE_REWARD_RULE;
-  const mode = (AFFILIATE_REWARD_MODES as readonly string[]).includes(
-    c.affiliate_reward_mode || ''
-  )
-    ? (c.affiliate_reward_mode as AffiliateRewardMode)
-    : d.mode;
-  const scope = (AFFILIATE_REWARD_SCOPES as readonly string[]).includes(
-    c.affiliate_reward_scope || ''
-  )
-    ? (c.affiliate_reward_scope as AffiliateRewardScope)
-    : d.scope;
   return {
-    mode,
-    percent: intSetting(c.affiliate_reward_percent, d.percent, 0, 100),
-    // Entered in major units (5 = $5); stored as minor units.
-    fixedUsd: intSetting(
-      c.affiliate_reward_fixed_usd,
-      d.fixedUsd,
+    percent: intSetting(
+      c.affiliate_reward_percent,
+      d.percent,
       0,
-      100_000_000,
-      100
-    ),
-    fixedCny: intSetting(
-      c.affiliate_reward_fixed_cny,
-      d.fixedCny,
-      0,
-      100_000_000,
-      100
-    ),
-    scope,
-    times: intSetting(c.affiliate_reward_times, d.times, 1, 1000),
-    couponMaxPercent: intSetting(
-      c.affiliate_coupon_max_percent,
-      d.couponMaxPercent,
-      0,
-      90
+      AFFILIATE_MAX_COMMISSION_PERCENT
     ),
     holdDays: intSetting(c.affiliate_hold_days, d.holdDays, 0, 3650),
     minWithdrawUsd: intSetting(
@@ -175,31 +126,29 @@ export function getAffiliateRewardRule(
   };
 }
 
-/** Effective cash percent for one affiliate (their own, else the rule's). */
+/** Effective commission percent for one affiliate (their own, else the rule's). */
 export function getAffiliateCommissionPercent(
   row: { commissionPercent?: number | null } | null | undefined,
   rule: AffiliateRewardRule
 ): number {
   const own = row?.commissionPercent;
-  return own && own > 0 ? Math.min(own, 100) : rule.percent;
+  return Math.min(
+    own && own > 0 ? own : rule.percent,
+    AFFILIATE_MAX_COMMISSION_PERCENT
+  );
 }
 
-/** Whether the buyer's payment number `prior + 1` earns a reward. */
-export function paymentEarnsReward(
-  rule: AffiliateRewardRule,
-  priorPayments: number
-): boolean {
-  if (rule.scope === 'every') return true;
-  if (rule.scope === 'first_n') return priorPayments < rule.times;
-  return priorPayments === 0;
-}
-
-/** Fixed cash reward for an order currency (other currencies use USD's). */
-export function fixedRewardFor(
-  rule: AffiliateRewardRule,
-  currency: string
+/**
+ * The buyer's discount from a coupon, in minor units: `sharePercent` of the
+ * affiliate's commission on `amount` (the price before the discount).
+ */
+export function couponDiscountFor(
+  amount: number,
+  commissionPercent: number,
+  sharePercent: number
 ): number {
-  return currency.toUpperCase() === 'CNY' ? rule.fixedCny : rule.fixedUsd;
+  const share = Math.min(Math.max(sharePercent, 0), 100);
+  return Math.floor((Math.max(0, amount) * commissionPercent * share) / 10_000);
 }
 
 /** Smallest withdrawable balance for a currency (others use USD's). */

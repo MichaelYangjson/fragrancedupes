@@ -11,7 +11,6 @@ import { m } from '@/paraglide/messages.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
 import {
   rewardHeadline,
-  rewardNote,
   rewardScopeText,
 } from '@/blocks/affiliate-reward-rule';
 import {
@@ -125,30 +124,21 @@ export function AffiliatesLanding() {
         {
           label: m['landing.affiliates.earn_reward'](),
           value: rewardHeadline(rule),
-          note:
-            rule.mode === 'cash_fixed'
-              ? m['landing.affiliates.earn_reward_fixed']()
-              : m['landing.affiliates.earn_reward_percent'](),
-          extra: rewardNote(rule),
+          note: m['landing.affiliates.earn_reward_percent'](),
+          extra: '',
         },
         {
           label: m['landing.affiliates.earn_scope'](),
-          value: rewardScopeText(rule),
+          value: rewardScopeText(),
           note: m['landing.affiliates.earn_scope_note'](),
           extra: '',
         },
-        ...(rule.couponMaxPercent > 0
-          ? [
-              {
-                label: m['landing.affiliates.earn_coupon'](),
-                value: m['landing.affiliates.earn_coupon_value']({
-                  max: rule.couponMaxPercent,
-                }),
-                note: m['landing.affiliates.earn_coupon_note'](),
-                extra: '',
-              },
-            ]
-          : []),
+        {
+          label: m['landing.affiliates.earn_coupon'](),
+          value: m['landing.affiliates.earn_coupon_value'](),
+          note: m['landing.affiliates.earn_coupon_note'](),
+          extra: '',
+        },
       ]
     : [];
   const leaders = leaderboardQuery.data?.items ?? [];

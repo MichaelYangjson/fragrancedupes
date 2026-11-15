@@ -93,6 +93,7 @@ async function POST({ request }: { request: Request }) {
         providerKey: charge.providerKey,
         amount: chargeAmount,
         currency,
+        productType: product.type,
       });
       if ('error' in resolved) return respErr(resolved.error);
       discount = resolved.discount;

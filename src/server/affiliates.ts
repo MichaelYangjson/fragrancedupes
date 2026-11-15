@@ -2,8 +2,8 @@ import { getAuth } from '@/core/auth';
 import {
   AFFILIATE_INVITE_CODE_PATTERN,
   AFFILIATE_INVITE_COOKIE,
+  couponDiscountFor,
   getAffiliateRewardRule,
-  percentOf,
 } from '@/config/affiliates';
 import { isUserFeatureOn } from '@/config/user-features';
 import {
@@ -71,9 +71,12 @@ export async function isLiveInviteCode(code: string): Promise<boolean> {
 }
 
 export function couponErrorMessage(error?: string) {
-  return error === 'own_code'
-    ? 'Cannot use your own coupon'
-    : 'Invalid coupon code';
+  if (error === 'own_code') return 'Cannot use your own coupon';
+  if (error === 'first_payment_only')
+    return 'Coupons apply to your first purchase only';
+  if (error === 'one_time_only')
+    return 'Coupons apply to one-time purchases only';
+  return 'Invalid coupon code';
 }
 
 /**
@@ -81,6 +84,10 @@ export function couponErrorMessage(error?: string) {
  * without one, a buyer invited by an affiliate gets their inviter's coupon.
  * An entered code that doesn't validate is an error (never silently charge
  * the full price); a missing referral coupon is not.
+ *
+ * Only a first payment earns a commission, so only it gets a discount, and
+ * only on a one-time purchase: a subscription's discount would carry into
+ * renewals that earn nothing.
  */
 export async function resolveCheckoutDiscount(params: {
   couponCode?: unknown;
@@ -88,6 +95,7 @@ export async function resolveCheckoutDiscount(params: {
   providerKey: string;
   amount: number;
   currency: string;
+  productType?: string;
 }): Promise<
   | { discount?: { code: string; amount: number; currency: string } }
   | { error: string }
@@ -98,6 +106,9 @@ export async function resolveCheckoutDiscount(params: {
     return entered
       ? { error: 'Coupons are not available with this payment method' }
       : {};
+  }
+  if (params.productType === 'subscription') {
+    return entered ? { error: couponErrorMessage('one_time_only') } : {};
   }
 
   let validation: CouponValidation | null;
@@ -114,7 +125,11 @@ export async function resolveCheckoutDiscount(params: {
   }
   if (!validation?.ok) return {};
 
-  const amount = percentOf(params.amount, validation.discountPercent);
+  const amount = couponDiscountFor(
+    params.amount,
+    validation.commissionPercent,
+    validation.sharePercent
+  );
   // Never discount to nothing: providers reject a zero charge.
   if (amount <= 0 || amount >= params.amount) return {};
   return {

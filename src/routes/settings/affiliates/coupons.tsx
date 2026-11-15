@@ -21,7 +21,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import { FeatureGate } from '../-feature-gate';
-import { affiliateErrorMessage, BackToAffiliates, copyText } from './-shared';
+import {
+  affiliateErrorMessage,
+  BackToAffiliates,
+  copyText,
+  couponSplit,
+} from './-shared';
 
 type Coupon = {
   id: string;
@@ -33,8 +38,8 @@ type Coupon = {
 type CouponsResponse = {
   affiliate: {
     approved: boolean;
-    /** Largest buyer discount allowed; 0 means coupons are off. */
-    maxDiscountPercent: number;
+    /** This affiliate's commission %; a coupon shares part of it. */
+    commissionPercent: number;
   } | null;
   coupons: Coupon[];
 };
@@ -57,15 +62,15 @@ function CouponsPage() {
   });
   const affiliate = query.data?.affiliate;
   const coupons = query.data?.coupons ?? [];
-  // Same bounds as the server: 1% up to the admin's max (0 = coupons off).
-  const maxDiscount = affiliate?.maxDiscountPercent ?? 0;
-  const couponsOff = maxDiscount <= 0;
-  const bounds = { min: 1, max: maxDiscount };
+  // A coupon gives the buyer a share (0–100%) of the affiliate's commission;
+  // same bounds as the server.
+  const commissionPercent = affiliate?.commissionPercent ?? 0;
+  const bounds = { min: 0, max: 100 };
 
   const discount =
     discountInput.trim() === '' ? NaN : Number(discountInput.trim());
   const discountValid =
-    Number.isInteger(discount) && discount >= 1 && discount <= maxDiscount;
+    Number.isInteger(discount) && discount >= 0 && discount <= 100;
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['affiliate-coupons'] });
@@ -76,9 +81,7 @@ function CouponsPage() {
   const openForm = (coupon: Coupon | null) => {
     setEditing(coupon);
     setCouponCode(coupon?.code ?? '');
-    setDiscountInput(
-      String(Math.min(coupon?.discountPercent ?? maxDiscount, maxDiscount))
-    );
+    setDiscountInput(String(coupon?.discountPercent ?? 50));
     setFormError('');
     setFormOpen(true);
   };
@@ -180,17 +183,13 @@ function CouponsPage() {
             {m['affiliates.coupons.title']()}
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            {couponsOff
-              ? m['affiliates.coupon.disabled']()
-              : m['affiliates.coupons.intro']({ max: maxDiscount })}
+            {m['affiliates.coupons.intro']({ percent: commissionPercent })}
           </p>
         </div>
-        {!couponsOff ? (
-          <Button onClick={() => openForm(null)} className="gap-2">
-            <Plus className="size-4" />
-            {m['affiliates.coupons.new']()}
-          </Button>
-        ) : null}
+        <Button onClick={() => openForm(null)} className="gap-2">
+          <Plus className="size-4" />
+          {m['affiliates.coupons.new']()}
+        </Button>
       </div>
 
       {coupons.length === 0 ? (
@@ -239,17 +238,15 @@ function CouponsPage() {
                         {m['affiliates.set_default']()}
                       </Button>
                     ) : null}
-                    {!couponsOff ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1.5"
-                        onClick={() => openForm(coupon)}
-                      >
-                        <Pencil className="size-3.5" />
-                        {m['affiliates.edit']()}
-                      </Button>
-                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      onClick={() => openForm(coupon)}
+                    >
+                      <Pencil className="size-3.5" />
+                      {m['affiliates.edit']()}
+                    </Button>
                     <Button
                       size="sm"
                       variant="destructive"
@@ -266,7 +263,8 @@ function CouponsPage() {
               <CardContent className="space-y-1">
                 <p className="text-muted-foreground text-sm">
                   {m['affiliates.coupon.discount']({
-                    discount: Math.min(coupon.discountPercent, maxDiscount),
+                    share: coupon.discountPercent,
+                    ...couponSplit(commissionPercent, coupon.discountPercent),
                   })}
                 </p>
                 {coupon.isDefault ? (
@@ -320,8 +318,8 @@ function CouponsPage() {
                   id="coupon-discount"
                   type="number"
                   inputMode="numeric"
-                  min={1}
-                  max={maxDiscount}
+                  min={0}
+                  max={100}
                   step={1}
                   value={discountInput}
                   className="pr-8"
@@ -341,7 +339,10 @@ function CouponsPage() {
 
             <div className="bg-muted/50 rounded-lg border p-4 text-sm">
               {discountValid
-                ? m['affiliates.coupon.discount']({ discount })
+                ? m['affiliates.coupon.discount']({
+                    share: discount,
+                    ...couponSplit(commissionPercent, discount),
+                  })
                 : m['affiliates.coupons.discount_hint']()}
             </div>
 

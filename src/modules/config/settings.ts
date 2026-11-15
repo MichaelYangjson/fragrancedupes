@@ -5,11 +5,7 @@
  * and they'll automatically appear in the admin panel.
  */
 
-import {
-  AFFILIATE_REWARD_MODES,
-  AFFILIATE_REWARD_SCOPES,
-  DEFAULT_AFFILIATE_REWARD_RULE,
-} from '@/config/affiliates';
+import { DEFAULT_AFFILIATE_REWARD_RULE } from '@/config/affiliates';
 import {
   APPEARANCE_ENABLED_KEY,
   COLOR_MODE_CONFIG_KEY,
@@ -456,60 +452,10 @@ export function getSettings(): Setting[] {
       tab: 'user',
     },
     {
-      name: 'affiliate_reward_mode',
-      title: 'Reward',
-      type: 'select',
-      options: AFFILIATE_REWARD_MODES.map((v) => ({ label: v, value: v })),
-      group: 'affiliates',
-      tab: 'user',
-      defaultValue: DEFAULT_AFFILIATE_REWARD_RULE.mode,
-    },
-    {
       name: 'affiliate_reward_percent',
-      title: 'Commission (% of the amount paid)',
+      title: 'Commission (% of the first payment, at most 50)',
       type: 'number',
       placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.percent),
-      group: 'affiliates',
-      tab: 'user',
-    },
-    {
-      name: 'affiliate_reward_fixed_usd',
-      title: 'Fixed commission per payment (USD and other currencies)',
-      type: 'number',
-      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.fixedUsd / 100),
-      group: 'affiliates',
-      tab: 'user',
-    },
-    {
-      name: 'affiliate_reward_fixed_cny',
-      title: 'Fixed commission per payment (CNY)',
-      type: 'number',
-      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.fixedCny / 100),
-      group: 'affiliates',
-      tab: 'user',
-    },
-    {
-      name: 'affiliate_reward_scope',
-      title: 'Which payments earn',
-      type: 'select',
-      options: AFFILIATE_REWARD_SCOPES.map((v) => ({ label: v, value: v })),
-      group: 'affiliates',
-      tab: 'user',
-      defaultValue: DEFAULT_AFFILIATE_REWARD_RULE.scope,
-    },
-    {
-      name: 'affiliate_reward_times',
-      title: 'Number of payments (first N)',
-      type: 'number',
-      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.times),
-      group: 'affiliates',
-      tab: 'user',
-    },
-    {
-      name: 'affiliate_coupon_max_percent',
-      title: 'Largest coupon discount (%)',
-      type: 'number',
-      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.couponMaxPercent),
       group: 'affiliates',
       tab: 'user',
     },

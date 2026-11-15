@@ -86,7 +86,9 @@ export function Pricing({ title }: { title?: string } = {}) {
   const couponErrorText = (message?: string) =>
     message === 'Cannot use your own coupon'
       ? m['landing.pricing.coupon_own']()
-      : m['landing.pricing.coupon_invalid']();
+      : message === 'Coupons apply to your first purchase only'
+        ? m['landing.pricing.coupon_first_only']()
+        : m['landing.pricing.coupon_invalid']();
 
   const validateCoupon = useMutation({
     mutationFn: (code: string) =>
@@ -345,9 +347,14 @@ export function Pricing({ title }: { title?: string } = {}) {
     ? groups.map((group) => ({
         ...group,
         plans: group.plans.map((plan) => {
-          const cents = plan.priceInCents
-            ? discountedCents(plan.priceInCents, activeCoupon.discount_percent)
-            : null;
+          // Coupons apply to one-time purchases only (see checkout).
+          const cents =
+            plan.priceInCents && !plan.plan
+              ? discountedCents(
+                  plan.priceInCents,
+                  activeCoupon.discount_percent
+                )
+              : null;
           return cents === null
             ? plan
             : {
@@ -378,7 +385,7 @@ export function Pricing({ title }: { title?: string } = {}) {
         credits: plan.credits,
         credits_valid_days: plan.creditsValidDays,
         payment_provider: provider,
-        coupon_code: couponCodeToSend,
+        coupon_code: plan.plan ? undefined : couponCodeToSend,
         // Land on the order list so the user sees the payment they just made.
         redirect: '/settings/payments',
         locale: getLocale(),
@@ -529,6 +536,11 @@ export function Pricing({ title }: { title?: string } = {}) {
                   </button>
                 )}
               </div>
+            )}
+            {coupon && !replacingCoupon && (
+              <p className="text-muted-foreground text-xs">
+                {m['landing.pricing.coupon_scope_note']()}
+              </p>
             )}
 
             {!couponOpen && !coupon && (

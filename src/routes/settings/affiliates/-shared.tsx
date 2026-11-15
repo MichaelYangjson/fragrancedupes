@@ -40,6 +40,16 @@ export function inviteLinkOf(code: string, param = 'ref') {
   return `${origin}/?${param}=${encodeURIComponent(code)}`;
 }
 
+/**
+ * A coupon's split of the commission: the buyer's discount and what the
+ * affiliate keeps, both as % of the price (e.g. 20% × 30% → 6% and 14%).
+ */
+export function couponSplit(commissionPercent: number, sharePercent: number) {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const buyer = round((commissionPercent * sharePercent) / 100);
+  return { buyer, own: round(commissionPercent - buyer) };
+}
+
 export async function copyText(text: string, successMessage: string) {
   try {
     await navigator.clipboard.writeText(text);

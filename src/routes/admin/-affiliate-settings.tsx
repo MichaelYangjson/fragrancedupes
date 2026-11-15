@@ -12,18 +12,6 @@ import { Card, CardContent } from '@/components/ui/card';
 
 import { fieldTip, SettingField } from './-setting-field';
 
-/** Fields that only matter for one reward mode or scope. */
-const ONLY_WHEN: Record<string, (c: Record<string, string>) => boolean> = {
-  affiliate_reward_percent: (c) => mode(c) === 'cash_percent',
-  affiliate_reward_fixed_usd: (c) => mode(c) === 'cash_fixed',
-  affiliate_reward_fixed_cny: (c) => mode(c) === 'cash_fixed',
-  affiliate_reward_times: (c) => c.affiliate_reward_scope === 'first_n',
-};
-
-function mode(c: Record<string, string>) {
-  return c.affiliate_reward_mode || 'cash_percent';
-}
-
 /**
  * The program's global reward rules, on the affiliates admin page. Reads and
  * writes the same settings as Settings → Users → Affiliates, so it needs the
@@ -83,19 +71,17 @@ export function AffiliateSettings({ canWrite }: { canWrite: boolean }) {
         <p className="text-muted-foreground text-sm">
           {m['admin.affiliates.settings.description']()}
         </p>
-        {fields
-          .filter((f) => ONLY_WHEN[f.name]?.(values) ?? true)
-          .map((f) => (
-            <SettingField
-              key={f.name}
-              setting={f}
-              label={tDynamic(`admin.settings.fields.${f.name}`)}
-              placeholder={f.placeholder}
-              tip={fieldTip(f.name)}
-              value={values[f.name] ?? ''}
-              onChange={(v) => setValues((prev) => ({ ...prev, [f.name]: v }))}
-            />
-          ))}
+        {fields.map((f) => (
+          <SettingField
+            key={f.name}
+            setting={f}
+            label={tDynamic(`admin.settings.fields.${f.name}`)}
+            placeholder={f.placeholder}
+            tip={fieldTip(f.name)}
+            value={values[f.name] ?? ''}
+            onChange={(v) => setValues((prev) => ({ ...prev, [f.name]: v }))}
+          />
+        ))}
         <p className="text-muted-foreground text-xs">
           {m['admin.affiliates.settings.footnote']()}
         </p>

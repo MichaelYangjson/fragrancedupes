@@ -22,11 +22,7 @@ import { apiGet, apiPost } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
-import {
-  rewardHeadline,
-  rewardNote,
-  rewardSummary,
-} from '@/blocks/affiliate-reward-rule';
+import { rewardHeadline, rewardSummary } from '@/blocks/affiliate-reward-rule';
 import { DataTable, type Column } from '@/components/data-table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -60,6 +56,7 @@ import { FeatureGate } from '../-feature-gate';
 import {
   affiliateErrorMessage,
   copyText,
+  couponSplit,
   formatAmounts,
   formatMoney,
   inviteLinkOf,
@@ -75,7 +72,7 @@ type AffiliateUser = {
   status: 'pending' | 'active' | 'rejected' | string;
   approved: boolean;
   applyReason?: string | null;
-  /** cash_percent: this affiliate's rate (their own or the global one). */
+  /** This affiliate's rate (their own or the global one). */
   commissionPercent: number;
   inviteCode: string | null;
   inviteCodeCount: number;
@@ -270,7 +267,6 @@ function AffiliatesPage() {
   }
 
   const rule = query.data?.rewardRule ?? null;
-  const couponMax = rule?.couponMaxPercent ?? 0;
   const inviteLink = affiliate.inviteCode
     ? inviteLinkOf(affiliate.inviteCode, rule?.inviteParam)
     : '';
@@ -339,7 +335,10 @@ function AffiliatesPage() {
               {affiliate.inviteCouponCode
                 ? m['affiliates.link.gives_discount']({
                     code: affiliate.inviteCouponCode,
-                    discount: affiliate.inviteCouponDiscountPercent,
+                    discount: couponSplit(
+                      affiliate.commissionPercent,
+                      affiliate.inviteCouponDiscountPercent
+                    ).buyer,
                   })
                 : m['affiliates.link.tracking_only']()}
             </p>
@@ -400,13 +399,15 @@ function AffiliatesPage() {
               ) : null}
             </div>
             <p className="text-muted-foreground text-sm">
-              {couponMax <= 0
-                ? m['affiliates.coupon.disabled']()
-                : affiliate.couponCode
-                  ? m['affiliates.coupon.discount']({
-                      discount: affiliate.couponDiscountPercent,
-                    })
-                  : m['affiliates.coupon.empty_hint']({ max: couponMax })}
+              {affiliate.couponCode
+                ? m['affiliates.coupon.discount']({
+                    share: affiliate.couponDiscountPercent,
+                    ...couponSplit(
+                      affiliate.commissionPercent,
+                      affiliate.couponDiscountPercent
+                    ),
+                  })
+                : m['affiliates.coupon.empty_hint']()}
             </p>
             {affiliate.couponCount > 1 ? (
               <p className="text-muted-foreground text-xs">
@@ -431,7 +432,7 @@ function AffiliatesPage() {
                   {rewardSummary(rule, affiliate.commissionPercent)}
                 </p>
                 <p className="text-muted-foreground text-xs">
-                  {[m['affiliates.rule.attribution'](), rewardNote(rule)]
+                  {[m['affiliates.rule.attribution']()]
                     .filter(Boolean)
                     .join(' ')}
                 </p>

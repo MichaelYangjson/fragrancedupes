@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { affiliateRouteUser } from '@/server/affiliates';
 
+import { getAffiliateCommissionPercent } from '@/config/affiliates';
 import {
   createCoupon,
   deleteCoupon,
@@ -13,7 +14,7 @@ import {
 } from '@/modules/affiliates/service';
 import { respData, respErr } from '@/lib/resp';
 
-/** The affiliate's coupon codes and the largest discount allowed. */
+/** The affiliate's coupon codes and their commission % (coupons share it). */
 async function GET({ request }: { request: Request }) {
   const gate = await affiliateRouteUser(request);
   if ('response' in gate) return gate.response;
@@ -27,7 +28,7 @@ async function GET({ request }: { request: Request }) {
       affiliate: affiliate
         ? {
             approved: isAffiliateApproved(affiliate),
-            maxDiscountPercent: rule.couponMaxPercent,
+            commissionPercent: getAffiliateCommissionPercent(affiliate, rule),
           }
         : null,
       coupons,
