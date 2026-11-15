@@ -42,6 +42,7 @@ import {
   AffiliateDetailDialog,
   type AffiliateRow,
 } from './-affiliate-detail-dialog';
+import { AffiliateSettings } from './-affiliate-settings';
 import {
   AFFILIATE_STATUSES,
   affiliateErrorMessage,
@@ -71,8 +72,11 @@ const TABS = [
   'rewards',
   'withdrawals',
   'statistics',
+  'settings',
 ] as const;
 type Tab = (typeof TABS)[number];
+/** Tabs that render something other than a list. */
+type ListTab = Exclude<Tab, 'statistics' | 'settings'>;
 
 interface ReferralRow {
   id: string;
@@ -134,7 +138,7 @@ interface WithdrawRow {
   userAvatar: string | null;
 }
 
-const ENDPOINTS: Record<Exclude<Tab, 'statistics'>, string> = {
+const ENDPOINTS: Record<ListTab, string> = {
   affiliates: '/api/admin/affiliates',
   referrals: '/api/admin/affiliates/invites',
   rewards: '/api/admin/affiliates/rewards',
@@ -148,7 +152,14 @@ function AffiliatesAdminPage() {
   const tab: Tab = TABS.includes(tabParam as Tab)
     ? (tabParam as Tab)
     : 'affiliates';
-  const { canWrite, canReward, canWithdraw } = useAffiliatePermissions();
+  const {
+    canWrite,
+    canReward,
+    canWithdraw,
+    canReadSettings,
+    canWriteSettings,
+  } = useAffiliatePermissions();
+  const tabs = TABS.filter((t) => t !== 'settings' || canReadSettings);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const [page, setPage] = useState(1);
@@ -219,10 +230,8 @@ function AffiliatesAdminPage() {
   const listQuery = useQuery({
     queryKey: ['admin-affiliates', tab, page, debounced, filterA, filterB],
     queryFn: () =>
-      apiGet<PageResult<any>>(
-        `${ENDPOINTS[tab as Exclude<Tab, 'statistics'>]}?${listParams()}`
-      ),
-    enabled: tab !== 'statistics',
+      apiGet<PageResult<any>>(`${ENDPOINTS[tab as ListTab]}?${listParams()}`),
+    enabled: tab in ENDPOINTS,
     // Keep the previous page while paging, never another tab's rows.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === tab
@@ -846,7 +855,7 @@ function AffiliatesAdminPage() {
       </div>
 
       <TabStrip
-        tabs={TABS}
+        tabs={tabs}
         value={tab}
         onChange={setTab}
         label={(t) => tDynamic(`admin.affiliates.tab_${t}`)}
@@ -854,6 +863,8 @@ function AffiliatesAdminPage() {
 
       {tab === 'statistics' ? (
         <AffiliateStatistics />
+      ) : tab === 'settings' ? (
+        <AffiliateSettings canWrite={canWriteSettings} />
       ) : (
         <Card>
           <CardContent>

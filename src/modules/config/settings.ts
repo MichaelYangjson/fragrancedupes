@@ -528,6 +528,30 @@ export function getSettings(): Setting[] {
       group: 'affiliates',
       tab: 'user',
     },
+    {
+      name: 'affiliate_hold_days',
+      title: 'Hold period (days)',
+      type: 'number',
+      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.holdDays),
+      group: 'affiliates',
+      tab: 'user',
+    },
+    {
+      name: 'affiliate_min_withdraw_usd',
+      title: 'Minimum withdrawal (USD and other currencies)',
+      type: 'number',
+      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.minWithdrawUsd / 100),
+      group: 'affiliates',
+      tab: 'user',
+    },
+    {
+      name: 'affiliate_min_withdraw_cny',
+      title: 'Minimum withdrawal (CNY)',
+      type: 'number',
+      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.minWithdrawCny / 100),
+      group: 'affiliates',
+      tab: 'user',
+    },
 
     // ─── Users / Guest posts ─────────────────────────────────────────
     {

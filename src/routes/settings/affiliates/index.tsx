@@ -94,6 +94,8 @@ type RewardDetail = {
   rewardAmounts: CurrencyAmount[];
   withdrawAmounts: CurrencyAmount[];
   rewardBalances: CurrencyAmount[];
+  pendingBalances: CurrencyAmount[];
+  nextAvailableAt: string | null;
   minWithdraw: CurrencyAmount[];
   hasPendingWithdraw: boolean;
 };
@@ -119,6 +121,7 @@ type RewardRow = {
   rewardCurrency: string | null;
   rewardPercent: number | null;
   status: string;
+  availableAt: string | null;
   createdAt: string;
   paidAmount: number | null;
   paidCurrency: string | null;
@@ -458,6 +461,16 @@ function AffiliatesPage() {
             <p className="text-primary text-2xl font-bold">
               {formatAmounts(balances)}
             </p>
+            {reward?.pendingBalances?.length ? (
+              <p className="text-muted-foreground text-sm">
+                {m['affiliates.earnings.pending']({
+                  amount: formatAmounts(reward.pendingBalances),
+                  date: reward.nextAvailableAt
+                    ? new Date(reward.nextAvailableAt).toLocaleDateString()
+                    : '—',
+                })}
+              </p>
+            ) : null}
             <p className="text-muted-foreground text-sm">
               {m['affiliates.earnings.detail']({
                 invites: reward?.inviteTotal ?? 0,
@@ -480,7 +493,9 @@ function AffiliatesPage() {
                   ? m['affiliates.withdraw.min_tip']({
                       min: formatAmounts(minWithdraw),
                     })
-                  : m['affiliates.earnings.commission_tip']()}
+                  : rule?.holdDays && rule.mode !== 'credits'
+                    ? m['affiliates.earnings.hold_tip']({ days: rule.holdDays })
+                    : m['affiliates.earnings.commission_tip']()}
             </p>
           </CardContent>
         </Card>
@@ -809,7 +824,18 @@ function buildColumns(tab: Tab): Column<any>[] {
       },
       {
         header: m['affiliates.table.status'](),
-        cell: (r) => statusCell(r.status),
+        cell: (r) =>
+          r.status === 'active' &&
+          r.availableAt &&
+          new Date(r.availableAt).getTime() > Date.now() ? (
+            <Badge variant="outline" className="whitespace-nowrap">
+              {m['affiliates.status.held']({
+                date: new Date(r.availableAt).toLocaleDateString(),
+              })}
+            </Badge>
+          ) : (
+            statusCell(r.status)
+          ),
       },
       {
         header: m['affiliates.table.reward_time'](),

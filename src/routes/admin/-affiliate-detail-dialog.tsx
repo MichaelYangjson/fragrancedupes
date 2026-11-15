@@ -60,6 +60,7 @@ interface DetailSummary {
   rewardAmounts: CurrencyAmount[];
   withdrawAmounts: CurrencyAmount[];
   rewardBalances: CurrencyAmount[];
+  pendingBalances?: CurrencyAmount[];
   hasPendingWithdraw: boolean;
   coupons: {
     id: string;
@@ -209,6 +210,14 @@ export function AffiliateDetailDialog({
       value: formatAmounts(summary?.rewardBalances),
       highlight: true,
     },
+    ...(summary?.pendingBalances?.length
+      ? [
+          {
+            label: m['admin.affiliates.detail.reward_held'](),
+            value: formatAmounts(summary.pendingBalances),
+          },
+        ]
+      : []),
   ];
 
   const inviteColumns: Column<DetailInvite>[] = [

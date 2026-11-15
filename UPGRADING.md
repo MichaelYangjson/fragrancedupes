@@ -61,7 +61,12 @@ earn by the rule set at Settings → Users → Affiliates:
   included), or the first N payments.
 
 Cash builds a balance (per currency) that affiliates ask to withdraw; an
-admin pays by hand and marks it done. Credits go straight to the
+admin pays by hand and marks it done. A cash reward becomes withdrawable
+after a hold period (default 30 days, so a refund or chargeback in that
+window is revoked before any payout), and only once the balance reaches the
+minimum (default $50 / ¥300). Both are settings; the rules can also be
+edited on the Reward settings tab of `/admin/affiliates` (needs the settings
+permissions). Credits go straight to the
 affiliate's account. A refund revokes the reward (credits as far as
 unspent). Coupons only discount the buyer (1% up to an admin max, default
 10%). Public page: `/affiliates`.
@@ -75,7 +80,8 @@ writes and revokes rewards inside the order's atomic writes, renewals
 included), `src/routes/api/payment/checkout.ts` (`coupon_code`),
 `src/server.ts` (invite link cookie), `src/core/auth/index.ts` (records the
 referral at sign-up), the pricing block, `src/routes/admin/settings.tsx`
-(select options can be translated), `/api/user/permissions` (admins also
+(select options can be translated; the field renderer moved to
+`src/routes/admin/-setting-field.tsx`), `/api/user/permissions` (admins also
 get their permission codes), `scripts/init-rbac.ts`,
 `src/lib/admin-operations.ts`, `src/server/admin/handlers.ts`.
 

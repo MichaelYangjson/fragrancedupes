@@ -486,6 +486,12 @@ auto approve). Public page: `/affiliates`.
   checkout (`resolveCheckoutDiscount` in `src/server/affiliates.ts`) and
   recorded on the order. Never apply one on a provider that charges its own
   fixed price (Creem).
+- Cash rewards wait `holdDays` (setting `affiliate_hold_days`, default 30)
+  before they count toward the withdrawable balance: each reward stores
+  `available_at` when it is earned (null = right away), so a later change
+  only affects later payments. Minimum payouts are settings too
+  (`affiliate_min_withdraw_usd` / `_cny`). The same settings are editable on
+  the Reward settings tab of `/admin/affiliates`.
 - Withdrawals (cash only) reserve the balance while pending;
   `createWithdraw` guards "one pending" and "never above the balance" inside
   `atomic()`. Admins pay by hand, then mark them `success` (or `rejected`,

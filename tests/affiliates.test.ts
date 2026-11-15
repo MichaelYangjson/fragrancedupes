@@ -82,6 +82,10 @@ async function setRule(values: Record<string, string>) {
     affiliate_reward_scope: '',
     affiliate_reward_times: '',
     affiliate_coupon_max_percent: '',
+    affiliate_min_withdraw_usd: '',
+    affiliate_min_withdraw_cny: '',
+    // No hold unless a test sets one, so balances move at once.
+    affiliate_hold_days: '0',
     ...values,
   });
 }
@@ -393,6 +397,76 @@ test('withdrawals: one pending at a time, never above the balance', async () => 
   assert.equal(await cashBalance(), 8600, 'rejected returns the balance');
 });
 
+test('hold period: cash waits before it can be withdrawn; refunds revoke it first', async () => {
+  const held = { affiliate_reward_scope: 'every', affiliate_hold_days: '30' };
+  await setRule(held);
+  const before = await cashBalance(); // 8600
+  const refunded = await pay('b1', { amount: 10000, discountCode: 'SAVE10' });
+  const reward = await rewardOf(refunded);
+  const days = (reward.availableAt!.getTime() - Date.now()) / 86_400_000;
+  assert.ok(days > 29.9 && days <= 30, 'available 30 days after payment');
+
+  let detail = await affiliates.getRewardDetail({ userId: 'aff' });
+  assert.equal(await cashBalance(), before, 'held: not withdrawable yet');
+  assert.deepEqual(detail.pendingBalances, [{ currency: 'USD', amount: 2000 }]);
+  assert.equal(detail.nextAvailableAt, reward.availableAt!.toISOString());
+
+  // A refund inside the hold revokes it before any payout.
+  await db()
+    .update(order)
+    .set({ paymentAmount: 0 })
+    .where(eq(order.orderNo, refunded));
+  await refundOrder({ orderNo: refunded, operatorId: 'admin' });
+  detail = await affiliates.getRewardDetail({ userId: 'aff' });
+  assert.deepEqual(detail.pendingBalances, []);
+
+  // Past its hold, a reward joins the balance.
+  const kept = await pay('b1', { amount: 10000, discountCode: 'SAVE10' });
+  await db()
+    .update(affiliateReward)
+    .set({ availableAt: new Date(Date.now() - 1000) })
+    .where(eq(affiliateReward.orderNo, kept));
+  assert.equal(await cashBalance(), before + 2000);
+
+  // The minimum is an admin setting too.
+  await setRule({ ...held, affiliate_min_withdraw_usd: '200' });
+  detail = await affiliates.getRewardDetail({ userId: 'aff' });
+  assert.deepEqual(
+    detail.minWithdraw.find((x) => x.currency === 'USD'),
+    { currency: 'USD', amount: 20000 }
+  );
+  const tooSmall = await affiliates.createWithdraw({
+    userId: 'aff',
+    description: 'paypal',
+  });
+  assert.equal(tooSmall.error, 'no_balance');
+
+  // Held rewards are never withdrawn, even with no minimum.
+  await setRule({ ...held, affiliate_min_withdraw_usd: '0' });
+  const heldOrder = await pay('b1', { amount: 10000, discountCode: 'SAVE10' });
+  assert.ok((await rewardOf(heldOrder)).availableAt);
+  assert.deepEqual(
+    await affiliates.createWithdraw({ userId: 'aff', description: 'paypal' }),
+    { ok: true }
+  );
+  const [payout] = await db()
+    .select()
+    .from(affiliateWithdraw)
+    .where(
+      and(
+        eq(affiliateWithdraw.userId, 'aff'),
+        eq(affiliateWithdraw.status, 'pending')
+      )
+    );
+  assert.equal(payout.amount, before + 2000, 'held 2000 stays behind');
+  await affiliates.updateAffiliateWithdraw(payout.id, { status: 'rejected' });
+  await db()
+    .update(affiliateReward)
+    .set({ status: 'revoked' })
+    .where(eq(affiliateReward.orderNo, heldOrder));
+  await setRule({});
+});
+
 test('a manual reward shares the order’s key: one per order', async () => {
   await setRule({
     affiliate_reward_mode: 'credits',
@@ -432,5 +506,5 @@ test('statistics rank affiliates in one currency', async () => {
   });
   const row = items.find((item) => item.userId === 'aff');
   assert.ok(row);
-  assert.equal(row.rewardAmount, 8600 + 500);
+  assert.equal(row.rewardAmount, 8600 + 2000 + 500);
 });

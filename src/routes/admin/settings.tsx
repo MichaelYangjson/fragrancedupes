@@ -17,37 +17,28 @@ import {
   APPEARANCE_ENABLED_KEY,
   COLOR_MODE_CONFIG_KEY,
   isAppearanceValue,
-  type AppearanceKey,
 } from '@/config/appearance';
 import {
   getSettingGroups,
   getSettings,
   getSettingTabs,
-  type Setting,
 } from '@/modules/config/settings';
 import { getTestSpec } from '@/modules/config/settings-test-specs';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
-import {
-  appearanceOptions,
-  colorModeOptions,
-  useAppearance,
-} from '@/hooks/use-appearance';
+import { useAppearance } from '@/hooks/use-appearance';
 import { SettingsTestDialog } from '@/components/admin/settings-test-dialog';
-import { AppearanceOptions } from '@/components/appearance-options';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+  ADMIN_APPEARANCE_FIELDS,
+  fieldTip,
+  SettingField,
+} from './-setting-field';
 
 function AdminSettingsPage() {
   const placeholders: Record<string, string> = {
@@ -442,22 +433,6 @@ function fieldExtra(name: string, configs: Record<string, string>): ReactNode {
   return null;
 }
 
-// Optional per-field help text: `admin.settings.tips.<name>` if defined.
-function fieldTip(name: string): string | undefined {
-  const key = `admin.settings.tips.${name}`;
-  const text = tDynamic(key);
-  return text === key ? undefined : text;
-}
-
-// Appearance settings render as chip pickers instead of a plain select.
-const ADMIN_APPEARANCE_FIELDS: Record<string, AppearanceKey> = {
-  app_theme: 'theme',
-  app_font: 'font',
-  app_font_size: 'fontSize',
-  app_sidebar_variant: 'sidebarVariant',
-  app_sidebar_collapsible: 'sidebarCollapsible',
-};
-
 // Saved as soon as they change, without the Save button.
 const INSTANT_SETTINGS = new Set([
   APPEARANCE_ENABLED_KEY,
@@ -466,132 +441,6 @@ const INSTANT_SETTINGS = new Set([
   'user_theme_enabled',
 ]);
 
-function SettingField({
-  setting,
-  label,
-  placeholder,
-  tip,
-  extra,
-  value,
-  onChange,
-}: {
-  setting: Setting;
-  label: string;
-  placeholder?: string;
-  tip?: string;
-  /** Rendered between the input and the tip (field-specific helpers). */
-  extra?: ReactNode;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const tipNode = tip ? (
-    <p className="text-muted-foreground text-xs leading-relaxed break-words whitespace-pre-line">
-      {tip}
-    </p>
-  ) : null;
-
-  const appearanceKey = ADMIN_APPEARANCE_FIELDS[setting.name];
-  if (appearanceKey || setting.name === COLOR_MODE_CONFIG_KEY) {
-    return (
-      <div className="space-y-2">
-        <Label>{label}</Label>
-        <AppearanceOptions
-          options={
-            appearanceKey
-              ? appearanceOptions(appearanceKey)
-              : colorModeOptions()
-          }
-          value={value}
-          onChange={onChange}
-        />
-        {tipNode}
-      </div>
-    );
-  }
-
-  if (setting.type === 'switch') {
-    return (
-      <div className="space-y-2">
-        <Label htmlFor={setting.name}>{label}</Label>
-        <div>
-          <Switch
-            id={setting.name}
-            checked={value === 'true'}
-            onCheckedChange={(checked) => onChange(checked ? 'true' : 'false')}
-          />
-        </div>
-        {tipNode}
-      </div>
-    );
-  }
-
-  if (setting.type === 'select' && setting.options) {
-    return (
-      <div className="space-y-2">
-        <Label htmlFor={setting.name}>{label}</Label>
-        <Select value={value} onValueChange={(v) => onChange(v || '')}>
-          <SelectTrigger>
-            <SelectValue placeholder={placeholder || 'Select...'} />
-          </SelectTrigger>
-          <SelectContent>
-            {setting.options.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {optionLabel(setting.name, opt)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {tipNode}
-      </div>
-    );
-  }
-
-  if (setting.type === 'textarea') {
-    return (
-      <div className="space-y-2">
-        <Label htmlFor={setting.name}>{label}</Label>
-        <textarea
-          id={setting.name}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          rows={3}
-          className="border-input placeholder:text-muted-foreground focus-visible:ring-ring flex w-full rounded-md border bg-transparent px-3 py-2 text-sm focus-visible:ring-1 focus-visible:outline-none"
-        />
-        {tipNode}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={setting.name}>{label}</Label>
-      <Input
-        id={setting.name}
-        type={
-          setting.type === 'password'
-            ? 'password'
-            : setting.type === 'number'
-              ? 'number'
-              : 'text'
-        }
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-      />
-      {extra}
-      {tipNode}
-    </div>
-  );
-}
-
 export const Route = createFileRoute('/admin/settings')({
   component: AdminSettingsPage,
 });
-
-/** A select option's label: `admin.settings.options.<field>.<value>` if set. */
-function optionLabel(field: string, opt: { label: string; value: string }) {
-  const key = `admin.settings.options.${field}.${opt.value}`;
-  const text = tDynamic(key);
-  return text === key ? opt.label : text;
-}

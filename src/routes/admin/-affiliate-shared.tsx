@@ -130,6 +130,8 @@ export function useAffiliatePermissions() {
     canWrite: can('admin.affiliates.write'),
     canReward: can('admin.affiliates.reward'),
     canWithdraw: can('admin.affiliates.withdraw'),
+    canReadSettings: can('admin.settings.read'),
+    canWriteSettings: can('admin.settings.write'),
   };
 }
 

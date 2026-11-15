@@ -1601,7 +1601,7 @@
   "landing.affiliates.faq_refunds_q": "What happens if an order is refunded?",
   "landing.affiliates.faq_refunds_a": "The reward for a refunded order is taken back. Credits are taken back as far as they haven't been spent yet.",
   "landing.affiliates.faq_withdraw_q": "How do withdrawals work?",
-  "landing.affiliates.faq_withdraw_a": "Cash rewards are kept in the currency the buyer paid in. Once your balance reaches the minimum, request a withdrawal from your dashboard and it will be processed after review. Credits rewards go straight to your account and aren't withdrawn.",
+  "landing.affiliates.faq_withdraw_a": "Cash rewards are kept in the currency the buyer paid in and become withdrawable after a short hold period. Once your balance reaches the minimum, request a withdrawal from your dashboard and it will be processed after review. Credits rewards go straight to your account and aren't withdrawn.",
   "landing.affiliates.cta_title": "Start earning today",
   "landing.affiliates.cta_desc": "Join the {app} affiliate program and get rewarded for every customer you bring.",
   "landing.footer.affiliates": "Affiliates",
@@ -1678,5 +1678,18 @@
   "landing.affiliates.earn_coupon_value": "Up to {max}% off",
   "landing.affiliates.earn_coupon_note": "Create coupon codes for your buyers. Your reward stays the same.",
   "landing.affiliates.faq_coupon_q": "Does giving a discount lower my reward?",
-  "landing.affiliates.faq_coupon_a": "No. A coupon is a separate discount for your buyer, up to the maximum the program allows. Your reward follows the program rules either way, and your invite link earns even when no coupon is used."
+  "landing.affiliates.faq_coupon_a": "No. A coupon is a separate discount for your buyer, up to the maximum the program allows. Your reward follows the program rules either way, and your invite link earns even when no coupon is used.",
+  "admin.settings.fields.affiliate_hold_days": "Hold period (days)",
+  "admin.settings.tips.affiliate_hold_days": "A cash reward can be withdrawn this many days after the payment; 0 means right away. A refund within the hold revokes it before any payout. Each reward keeps the hold it was earned with, so a change only affects later payments. Default 30.",
+  "admin.settings.fields.affiliate_min_withdraw_usd": "Minimum withdrawal (USD)",
+  "admin.settings.tips.affiliate_min_withdraw_usd": "An affiliate can request a payout once their withdrawable balance reaches this, in dollars (50 = $50). Other non-CNY currencies use the same number. 0 means any balance. Takes effect when saved.",
+  "admin.settings.fields.affiliate_min_withdraw_cny": "Minimum withdrawal (CNY)",
+  "admin.settings.tips.affiliate_min_withdraw_cny": "The same for CNY balances, in yuan. Default 300.",
+  "admin.affiliates.tab_settings": "Reward settings",
+  "admin.affiliates.settings.description": "How affiliates are rewarded when the users they bring in pay. Same settings as Settings → Users → Affiliates.",
+  "admin.affiliates.settings.footnote": "Changes apply to later payments; rewards already granted keep their amount. Affiliates with their own commission percent keep it.",
+  "admin.affiliates.detail.reward_held": "In hold period",
+  "affiliates.earnings.pending": "In hold period: {amount} (next available {date})",
+  "affiliates.earnings.hold_tip": "Cash rewards can be withdrawn {days} days after the payment. A refunded order's reward is revoked.",
+  "affiliates.status.held": "Available {date}"
 }

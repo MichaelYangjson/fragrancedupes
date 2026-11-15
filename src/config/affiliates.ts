@@ -14,6 +14,9 @@
  *   they don't change the affiliate's reward.
  * - A refunded order revokes its reward (credits are taken back as far as
  *   they are unspent).
+ * - Cash rewards wait `holdDays` before they can be withdrawn, so a refund
+ *   or chargeback in that window is revoked before any payout. Each reward
+ *   keeps the hold it was earned with (`affiliate_reward.available_at`).
  */
 
 export const AFFILIATE_REWARD_MODES = [
@@ -41,6 +44,11 @@ export type AffiliateRewardRule = {
   times: number;
   /** Largest buyer discount an affiliate's coupon may give, %. */
   couponMaxPercent: number;
+  /** Days after the payment before a cash reward can be withdrawn. */
+  holdDays: number;
+  /** Smallest withdrawable balance, minor units, by currency. */
+  minWithdrawUsd: number;
+  minWithdrawCny: number;
 };
 
 export const DEFAULT_AFFILIATE_REWARD_RULE: AffiliateRewardRule = {
@@ -53,16 +61,9 @@ export const DEFAULT_AFFILIATE_REWARD_RULE: AffiliateRewardRule = {
   scope: 'first',
   times: 3,
   couponMaxPercent: 10,
-};
-
-/**
- * Smallest cash balance (minor units) that can be withdrawn, per currency.
- * Currencies not listed use `default`.
- */
-export const AFFILIATE_MIN_WITHDRAW: Record<string, number> = {
-  USD: 5000, // $50
-  CNY: 30000, // ¥300
-  default: 5000,
+  holdDays: 30,
+  minWithdrawUsd: 5000, // $50
+  minWithdrawCny: 30000, // ¥300
 };
 
 /** How long an invite link click is remembered before sign-up. */
@@ -134,6 +135,21 @@ export function getAffiliateRewardRule(
       0,
       90
     ),
+    holdDays: intSetting(c.affiliate_hold_days, d.holdDays, 0, 3650),
+    minWithdrawUsd: intSetting(
+      c.affiliate_min_withdraw_usd,
+      d.minWithdrawUsd,
+      0,
+      100_000_000,
+      100
+    ),
+    minWithdrawCny: intSetting(
+      c.affiliate_min_withdraw_cny,
+      d.minWithdrawCny,
+      0,
+      100_000_000,
+      100
+    ),
   };
 }
 
@@ -162,6 +178,26 @@ export function fixedRewardFor(
   currency: string
 ): number {
   return currency.toUpperCase() === 'CNY' ? rule.fixedCny : rule.fixedUsd;
+}
+
+/** Smallest withdrawable balance for a currency (others use USD's). */
+export function minWithdrawFor(
+  rule: AffiliateRewardRule,
+  currency: string
+): number {
+  return currency.toUpperCase() === 'CNY'
+    ? rule.minWithdrawCny
+    : rule.minWithdrawUsd;
+}
+
+/** When a cash reward earned at `now` becomes withdrawable (null = now). */
+export function rewardAvailableAt(
+  rule: AffiliateRewardRule,
+  now = new Date()
+): Date | null {
+  return rule.holdDays > 0
+    ? new Date(now.getTime() + rule.holdDays * 86_400_000)
+    : null;
 }
 
 /** A percentage of an amount in minor units (rounded down). */

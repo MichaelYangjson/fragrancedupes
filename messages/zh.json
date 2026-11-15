@@ -1601,7 +1601,7 @@
   "landing.affiliates.faq_refunds_q": "订单退款后会怎样？",
   "landing.affiliates.faq_refunds_a": "订单退款后，对应返佣会被收回。积分返佣按尚未使用的部分收回。",
   "landing.affiliates.faq_withdraw_q": "如何提现？",
-  "landing.affiliates.faq_withdraw_a": "现金返佣按买家实际支付的币种结算。余额达到最低额度后，可在推广中心申请提现，审核后处理。积分返佣直接发放到你的账户，无需提现。",
+  "landing.affiliates.faq_withdraw_a": "现金返佣按买家实际支付的币种结算，付款后经过一段确认期才计入可提现余额。余额达到最低额度后，可在推广中心申请提现，审核后处理。积分返佣直接发放到你的账户，无需提现。",
   "landing.affiliates.cta_title": "现在开始赚取佣金",
   "landing.affiliates.cta_desc": "加入 {app} 分销推广计划，每带来一位付费用户都能获得奖励。",
   "landing.footer.affiliates": "分销推广",
@@ -1678,5 +1678,18 @@
   "landing.affiliates.earn_coupon_value": "最高 {max}% 折扣",
   "landing.affiliates.earn_coupon_note": "为买家创建优惠码，你的返佣不受影响。",
   "landing.affiliates.faq_coupon_q": "给买家折扣会减少我的返佣吗？",
-  "landing.affiliates.faq_coupon_a": "不会。优惠码只是给买家的折扣，最高不超过计划允许的比例。无论是否使用优惠码，你的返佣都按规则计算；即使没有使用优惠码，通过邀请链接注册的用户付款也能为你带来返佣。"
+  "landing.affiliates.faq_coupon_a": "不会。优惠码只是给买家的折扣，最高不超过计划允许的比例。无论是否使用优惠码，你的返佣都按规则计算；即使没有使用优惠码，通过邀请链接注册的用户付款也能为你带来返佣。",
+  "admin.settings.fields.affiliate_hold_days": "等待期（天）",
+  "admin.settings.tips.affiliate_hold_days": "付款后满这么多天，现金返佣才可提现；0 表示立即可提现。等待期内退款，返佣会在打款前被撤销。每笔返佣按入账时的等待期计算，修改只影响之后的付款。默认 30。",
+  "admin.settings.fields.affiliate_min_withdraw_usd": "最低提现金额（美元）",
+  "admin.settings.tips.affiliate_min_withdraw_usd": "可提现余额达到这个金额才能申请提现，单位美元（50 即 $50）。除人民币外的其他币种也按这个数字。0 表示有余额即可提现。保存后立即生效。",
+  "admin.settings.fields.affiliate_min_withdraw_cny": "最低提现金额（人民币）",
+  "admin.settings.tips.affiliate_min_withdraw_cny": "人民币余额的最低提现金额，单位元，默认 300。",
+  "admin.affiliates.tab_settings": "返佣设置",
+  "admin.affiliates.settings.description": "推广者带来的用户付款时，按以下规则给推广者返佣。与「设置 → 用户 → 分销推广」是同一份配置。",
+  "admin.affiliates.settings.footnote": "修改只影响之后的付款，已发放的返佣金额不变；单独设置过返佣比例的推广者不受影响。",
+  "admin.affiliates.detail.reward_held": "等待期中",
+  "affiliates.earnings.pending": "等待期中：{amount}（最早 {date} 可提现）",
+  "affiliates.earnings.hold_tip": "现金返佣在付款 {days} 天后可提现，订单退款后对应返佣会被收回。",
+  "affiliates.status.held": "{date} 可提现"
 }

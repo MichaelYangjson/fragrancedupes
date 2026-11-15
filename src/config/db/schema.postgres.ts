@@ -845,6 +845,8 @@ export const affiliateReward = table(
     rewardCurrency: text('reward_currency').notNull().default(''),
     rewardScene: text('reward_scene').notNull().default(''),
     status: text('status').notNull().default('active'), // active | revoked
+    // Cash rewards: when it can be withdrawn (null = right away).
+    availableAt: timestamp('available_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (t) => [

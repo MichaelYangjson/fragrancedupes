@@ -11,6 +11,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
   ne,
   not,
   or,
@@ -23,12 +24,13 @@ import { atomic, AtomicGuardError, guard } from '@/core/db/atomic';
 import { getUsdRates, type UsdRates } from '@/core/exchange/usd-rates';
 import {
   AFFILIATE_INVITE_CODE_PATTERN,
-  AFFILIATE_MIN_WITHDRAW,
   fixedRewardFor,
   getAffiliateCommissionPercent,
   getAffiliateRewardRule,
+  minWithdrawFor,
   paymentEarnsReward,
   percentOf,
+  rewardAvailableAt,
   type AffiliateRewardRule,
 } from '@/config/affiliates';
 import {
@@ -1083,6 +1085,10 @@ export interface AffiliateRewardDetail {
   withdrawAmounts: CurrencyAmount[];
   /** Available to withdraw, per currency. */
   rewardBalances: CurrencyAmount[];
+  /** Earned but still in the hold period, per currency. */
+  pendingBalances: CurrencyAmount[];
+  /** When the earliest held reward becomes withdrawable (ISO), if any. */
+  nextAvailableAt: string | null;
   /** Smallest withdrawable balance per currency in rewardBalances. */
   minWithdraw: CurrencyAmount[];
   /** A request is waiting for an admin. */
@@ -1103,83 +1109,115 @@ function aggregateByCurrency(
   return [...totals].map(([currency, amount]) => ({ currency, amount }));
 }
 
-export function minWithdrawFor(currency: string): number {
-  return (
-    AFFILIATE_MIN_WITHDRAW[currency.toUpperCase()] ??
-    AFFILIATE_MIN_WITHDRAW.default
-  );
+/** A reward past its hold period (null available_at = no hold). */
+function rewardAvailable(now: Date) {
+  return or(
+    isNull(affiliateReward.availableAt),
+    lte(affiliateReward.availableAt, now)
+  )!;
 }
 
 export async function getRewardDetail({
   userId,
+  rule,
 }: {
   userId: string;
+  rule?: AffiliateRewardRule;
 }): Promise<AffiliateRewardDetail> {
-  const [inviteRows, rewardRows, withdrawRows, rewardTotalRows, pendingRows] =
-    await Promise.all([
-      db()
-        .select({ count: count() })
-        .from(affiliateInvite)
-        .where(eq(affiliateInvite.userId, userId)),
-      db()
-        .select({
-          currency: affiliateReward.rewardCurrency,
-          amount: sum(affiliateReward.rewardAmount),
-        })
-        .from(affiliateReward)
-        .where(
-          and(
-            eq(affiliateReward.userId, userId),
-            eq(affiliateReward.status, 'active')
-          )
+  const now = new Date();
+  const [
+    inviteRows,
+    rewardRows,
+    withdrawRows,
+    rewardTotalRows,
+    pendingRows,
+    heldRows,
+    r,
+  ] = await Promise.all([
+    db()
+      .select({ count: count() })
+      .from(affiliateInvite)
+      .where(eq(affiliateInvite.userId, userId)),
+    db()
+      .select({
+        currency: affiliateReward.rewardCurrency,
+        amount: sum(affiliateReward.rewardAmount),
+      })
+      .from(affiliateReward)
+      .where(
+        and(
+          eq(affiliateReward.userId, userId),
+          eq(affiliateReward.status, 'active'),
+          rewardAvailable(now)
         )
-        .groupBy(affiliateReward.rewardCurrency),
-      db()
-        .select({
-          currency: affiliateWithdraw.currency,
-          amount: sum(affiliateWithdraw.amount),
-        })
-        .from(affiliateWithdraw)
-        .where(
-          and(
-            eq(affiliateWithdraw.userId, userId),
-            ne(affiliateWithdraw.status, 'rejected')
-          )
+      )
+      .groupBy(affiliateReward.rewardCurrency),
+    db()
+      .select({
+        currency: affiliateWithdraw.currency,
+        amount: sum(affiliateWithdraw.amount),
+      })
+      .from(affiliateWithdraw)
+      .where(
+        and(
+          eq(affiliateWithdraw.userId, userId),
+          ne(affiliateWithdraw.status, 'rejected')
         )
-        .groupBy(affiliateWithdraw.currency),
-      db()
-        .select({
-          total: count(),
-          credits: sum(affiliateReward.rewardCredits),
-        })
-        .from(affiliateReward)
-        .where(
-          and(
-            eq(affiliateReward.userId, userId),
-            eq(affiliateReward.status, 'active')
-          )
-        ),
-      db()
-        .select({ id: affiliateWithdraw.id })
-        .from(affiliateWithdraw)
-        .where(
-          and(
-            eq(affiliateWithdraw.userId, userId),
-            eq(affiliateWithdraw.status, 'pending')
-          )
+      )
+      .groupBy(affiliateWithdraw.currency),
+    db()
+      .select({
+        total: count(),
+        credits: sum(affiliateReward.rewardCredits),
+      })
+      .from(affiliateReward)
+      .where(
+        and(
+          eq(affiliateReward.userId, userId),
+          eq(affiliateReward.status, 'active')
         )
-        .limit(1),
-    ]);
+      ),
+    db()
+      .select({ id: affiliateWithdraw.id })
+      .from(affiliateWithdraw)
+      .where(
+        and(
+          eq(affiliateWithdraw.userId, userId),
+          eq(affiliateWithdraw.status, 'pending')
+        )
+      )
+      .limit(1),
+    db()
+      .select({
+        currency: affiliateReward.rewardCurrency,
+        amount: affiliateReward.rewardAmount,
+        availableAt: affiliateReward.availableAt,
+      })
+      .from(affiliateReward)
+      .where(
+        and(
+          eq(affiliateReward.userId, userId),
+          eq(affiliateReward.status, 'active'),
+          not(rewardAvailable(now))
+        )
+      ),
+    rule ?? getRewardRule(),
+  ]);
 
-  const rewardAmounts = aggregateByCurrency(rewardRows as any);
+  const availableAmounts = aggregateByCurrency(rewardRows as any);
+  const pendingBalances = aggregateByCurrency(heldRows as any);
+  const rewardAmounts = aggregateByCurrency([
+    ...availableAmounts,
+    ...pendingBalances,
+  ]);
   const withdrawAmounts = aggregateByCurrency(withdrawRows as any);
   const rewardBalances: CurrencyAmount[] = [];
   for (const currency of new Set([
-    ...rewardAmounts.map((r) => r.currency),
+    ...availableAmounts.map((a) => a.currency),
     ...withdrawAmounts.map((w) => w.currency),
   ])) {
     const reward =
-      rewardAmounts.find((r) => r.currency === currency)?.amount || 0;
+      availableAmounts.find((a) => a.currency === currency)?.amount || 0;
     const withdrawn =
       withdrawAmounts.find((w) => w.currency === currency)?.amount || 0;
     // A refund after a payout can push this below zero; show zero.
@@ -1194,10 +1232,19 @@ export async function getRewardDetail({
     rewardAmounts,
     withdrawAmounts,
     rewardBalances,
-    minWithdraw: rewardBalances.map((b) => ({
-      currency: b.currency,
-      amount: minWithdrawFor(b.currency),
-    })),
+    pendingBalances,
+    nextAvailableAt:
+      (heldRows as Array<{ availableAt: Date | null }>)
+        .map((h) => h.availableAt)
+        .filter((d): d is Date => d instanceof Date)
+        .sort((x, y) => x.getTime() - y.getTime())[0]
+        ?.toISOString() ?? null,
+    // Every currency the affiliate earns in, so the page can show the bar.
+    minWithdraw: [
+      ...new Set(
+        [...rewardBalances, ...pendingBalances].map((b) => b.currency)
+      ),
+    ].map((currency) => ({ currency, amount: minWithdrawFor(r, currency) })),
     hasPendingWithdraw: pendingRows.length > 0,
   };
 }
@@ -1328,6 +1375,8 @@ export async function planAffiliateReward(
       rewardCurrency: r.mode === 'credits' ? '' : currency,
       rewardScene: priorPayments === 0 ? 'first_payment' : 'repeat_payment',
       status: 'active',
+      // Cash waits out the refund window; credits are granted right away.
+      availableAt: r.mode === 'credits' ? null : rewardAvailableAt(r),
     };
     return {
       steps: (q: any) => [q.insert(affiliateReward).values(reward)],
@@ -1428,9 +1477,12 @@ export async function getWithdrawsCount({
   return Number(row?.count || 0);
 }
 
-/** Active rewards − non-rejected withdrawals of a user in one currency. */
-function balanceSql(userId: string, currency: string) {
-  return sql`(select coalesce(sum(${affiliateReward.rewardAmount}), 0) from ${affiliateReward} where ${affiliateReward.userId} = ${userId} and ${affiliateReward.status} = 'active' and upper(${affiliateReward.rewardCurrency}) = ${currency}) - (select coalesce(sum(${affiliateWithdraw.amount}), 0) from ${affiliateWithdraw} where ${affiliateWithdraw.userId} = ${userId} and ${affiliateWithdraw.status} <> 'rejected' and upper(${affiliateWithdraw.currency}) = ${currency})`;
+/**
+ * Withdrawable rewards (active, past their hold) − non-rejected withdrawals
+ * of a user in one currency.
+ */
+function balanceSql(userId: string, currency: string, now: Date) {
+  return sql`(select coalesce(sum(${affiliateReward.rewardAmount}), 0) from ${affiliateReward} where ${affiliateReward.userId} = ${userId} and ${affiliateReward.status} = 'active' and ${rewardAvailable(now)} and upper(${affiliateReward.rewardCurrency}) = ${currency}) - (select coalesce(sum(${affiliateWithdraw.amount}), 0) from ${affiliateWithdraw} where ${affiliateWithdraw.userId} = ${userId} and ${affiliateWithdraw.status} <> 'rejected' and upper(${affiliateWithdraw.currency}) = ${currency})`;
 }
 
 /**
@@ -1447,10 +1499,12 @@ export async function createWithdraw({
   const owner = await findAffiliateUserByUserId(userId);
   if (!owner) return { ok: false, error: 'not_applied' };
 
-  const detail = await getRewardDetail({ userId });
+  const rule = await getRewardRule();
+  const now = new Date();
+  const detail = await getRewardDetail({ userId, rule });
   if (detail.hasPendingWithdraw) return { ok: false, error: 'pending_exists' };
   const eligible = detail.rewardBalances.filter(
-    (b) => b.amount >= minWithdrawFor(b.currency)
+    (b) => b.amount >= Math.max(minWithdrawFor(rule, b.currency), 1)
   );
   if (eligible.length === 0) return { ok: false, error: 'no_balance' };
 
@@ -1484,7 +1538,7 @@ export async function createWithdraw({
           table: affiliateUser,
           column: 'userId',
           where: eq(affiliateUser.userId, userId),
-          require: sql`${balanceSql(userId, v.currency!)} >= 0`,
+          require: sql`${balanceSql(userId, v.currency!, now)} >= 0`,
           message: 'no_balance',
         })
       ),
