@@ -489,22 +489,6 @@ export function getSettings(): Setting[] {
       tab: 'user',
     },
     {
-      name: 'affiliate_reward_credits',
-      title: 'Credits per payment',
-      type: 'number',
-      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.credits),
-      group: 'affiliates',
-      tab: 'user',
-    },
-    {
-      name: 'affiliate_reward_credits_valid_days',
-      title: 'Credits valid for (days)',
-      type: 'number',
-      placeholder: '0',
-      group: 'affiliates',
-      tab: 'user',
-    },
-    {
       name: 'affiliate_reward_scope',
       title: 'Which payments earn',
       type: 'select',

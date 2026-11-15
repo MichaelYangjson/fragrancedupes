@@ -1094,8 +1094,6 @@ export interface AffiliateRewardDetail {
   inviteTotal: number;
   /** Number of active rewards. */
   rewardTotal: number;
-  /** Credits earned (credits mode), active rewards. */
-  rewardCredits: number;
   /** Active rewards per currency. */
   rewardAmounts: CurrencyAmount[];
   /** Withdrawn or being withdrawn (not rejected), per currency. */
@@ -1185,7 +1183,6 @@ export async function getRewardDetail({
     db()
       .select({
         total: count(),
-        credits: sum(affiliateReward.rewardCredits),
       })
       .from(affiliateReward)
       .where(
@@ -1245,7 +1242,6 @@ export async function getRewardDetail({
   return {
     inviteTotal: Number(inviteRows?.[0]?.count ?? 0),
     rewardTotal: Number(rewardTotalRows?.[0]?.total ?? 0),
-    rewardCredits: Number(rewardTotalRows?.[0]?.credits ?? 0),
     rewardAmounts,
     withdrawAmounts,
     rewardBalances,
@@ -1278,12 +1274,8 @@ type PaidOrderLike = {
   discountCode?: string | null;
 };
 
-export type PlannedAffiliateReward = {
-  /** Steps for the order-paid atomic write (the reward row). */
-  steps: (q: any) => any[];
-  /** credits mode: grant these to the affiliate (the caller builds the row). */
-  credits?: { userId: string; amount: number; validDays: number };
-};
+/** Steps for the order-paid atomic write (the reward row). */
+export type PlannedAffiliateReward = (q: any) => any[];
 
 /** The approved affiliate a paid order belongs to, if any. */
 async function attributeOrder(paidOrder: PaidOrderLike) {
@@ -1372,17 +1364,13 @@ export async function planAffiliateReward(
     const currency = (paidOrder.currency || 'usd').toUpperCase();
     let rewardPercent = 0;
     let rewardAmount = 0;
-    let rewardCredits = 0;
-    if (r.mode === 'credits') {
-      rewardCredits = r.credits;
-      if (rewardCredits <= 0) return null;
-    } else if (r.mode === 'cash_fixed') {
+    if (r.mode === 'cash_fixed') {
       rewardAmount = Math.min(fixedRewardFor(r, currency), charged);
     } else {
       rewardPercent = getAffiliateCommissionPercent(owner, r);
       rewardAmount = percentOf(charged, rewardPercent);
     }
-    if (r.mode !== 'credits' && rewardAmount <= 0) return null;
+    if (rewardAmount <= 0) return null;
 
     const reward: NewAffiliateReward = {
       id: getUuid(),
@@ -1390,46 +1378,20 @@ export async function planAffiliateReward(
       transactionNo: `aff_${orderNo}`,
       userId: owner.userId,
       orderNo,
-      rewardType: r.mode === 'credits' ? 'credits' : 'cash',
+      rewardType: 'cash',
       rewardPercent,
       rewardAmount,
-      rewardCredits,
-      rewardCurrency: r.mode === 'credits' ? '' : currency,
+      rewardCurrency: currency,
       rewardScene: priorPayments === 0 ? 'first_payment' : 'repeat_payment',
       status: 'active',
-      // Cash waits out the refund window; credits are granted right away.
-      availableAt: r.mode === 'credits' ? null : rewardAvailableAt(r),
+      // Waits out the refund window before it can be withdrawn.
+      availableAt: rewardAvailableAt(r),
     };
-    return {
-      steps: (q: any) => [q.insert(affiliateReward).values(reward)],
-      credits:
-        r.mode === 'credits'
-          ? {
-              userId: owner.userId,
-              amount: rewardCredits,
-              validDays: r.creditsValidDays,
-            }
-          : undefined,
-    };
+    return (q: any) => [q.insert(affiliateReward).values(reward)];
   } catch (error) {
     console.error('[affiliates] plan reward failed:', error);
     return null;
   }
-}
-
-/** The active reward of an order (a refund revokes it). */
-export async function findActiveRewardByOrderNo(orderNo: string) {
-  const [row] = await db()
-    .select()
-    .from(affiliateReward)
-    .where(
-      and(
-        eq(affiliateReward.orderNo, orderNo),
-        eq(affiliateReward.status, 'active')
-      )
-    )
-    .limit(1);
-  return row;
 }
 
 /** Steps that revoke an order's reward (a refund). */

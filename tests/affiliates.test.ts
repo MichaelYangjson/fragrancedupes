@@ -34,15 +34,10 @@ const { settleCheckoutOrder, refundOrder } =
   await import('../src/modules/payment/service');
 const { saveConfigs } = await import('../src/modules/config/service');
 const affiliates = await import('../src/modules/affiliates/service');
+const { atomic } = await import('../src/core/db/atomic');
 
-const {
-  affiliateInvite,
-  affiliateReward,
-  affiliateWithdraw,
-  credit,
-  order,
-  user,
-} = schema;
+const { affiliateInvite, affiliateReward, affiliateWithdraw, order, user } =
+  schema;
 
 after(async () => {
   await rm(directory, { recursive: true, force: true });
@@ -78,8 +73,6 @@ async function setRule(values: Record<string, string>) {
     affiliate_reward_percent: '',
     affiliate_reward_fixed_usd: '',
     affiliate_reward_fixed_cny: '',
-    affiliate_reward_credits: '',
-    affiliate_reward_credits_valid_days: '',
     affiliate_reward_scope: '',
     affiliate_reward_times: '',
     affiliate_coupon_max_percent: '',
@@ -283,28 +276,22 @@ test('fixed cash for the first N payments, per currency', async () => {
   assert.equal((await rewardOf(small))?.rewardAmount, 300);
 });
 
-test('credits on every payment, renewals included; a refund takes them back', async () => {
-  await setRule({
-    affiliate_reward_mode: 'credits',
-    affiliate_reward_credits: '100',
-    affiliate_reward_scope: 'every',
-  });
+test('every payment, renewals included; refunds revoke', async () => {
+  await setRule({ affiliate_reward_scope: 'every' });
   await invite('b4');
-  const orderNo = await pay('b4', { amount: 2900 });
-  const reward = await rewardOf(orderNo);
-  assert.equal(reward?.rewardType, 'credits');
-  assert.equal(reward?.rewardCredits, 100);
-  assert.equal(reward?.rewardAmount, 0);
-  const [grant] = await db()
-    .select()
-    .from(credit)
-    .where(and(eq(credit.userId, 'aff'), eq(credit.orderNo, orderNo)));
-  assert.equal(grant.remainingCredits, 100);
-  assert.equal(grant.transactionNo, `aff_${orderNo}`);
+  const first = await pay('b4', { amount: 2900 });
+  const second = await pay('b4', { amount: 2900 });
+  for (const orderNo of [first, second]) {
+    const reward = await rewardOf(orderNo);
+    assert.equal(reward?.rewardType, 'cash');
+    assert.equal(reward?.rewardAmount, 580, '20% of $29');
+  }
+  assert.equal((await rewardOf(second))?.rewardScene, 'repeat_payment');
 
   // A renewal of a subscription that started with the affiliate's coupon
   // belongs to the coupon's owner (b5 was never invited).
   const start = await pay('b5', { paymentType: 'subscription' });
+  assert.equal(await rewardOf(start), undefined, 'no coupon, no invite');
   await db()
     .update(order)
     .set({ subscriptionNo: 'SUB-1', discountCode: 'SAVE10' })
@@ -317,21 +304,25 @@ test('credits on every payment, renewals included; a refund takes them back', as
     paymentType: 'renew',
     subscriptionNo: 'SUB-1',
   });
-  assert.equal(renewal?.credits?.userId, 'aff');
-  assert.equal(renewal?.credits?.amount, 100);
+  assert.ok(renewal);
+  await atomic((q) => renewal(q));
+  const renewed = await rewardOf('SUB-1-renewal');
+  assert.equal(renewed?.userId, 'aff');
+  assert.equal(renewed?.rewardAmount, 580);
 
-  // Refund: the reward is revoked and the unspent credits deducted.
+  // Refunds revoke (and keep later tests' balances unchanged).
+  for (const orderNo of [first, second]) {
+    await db()
+      .update(order)
+      .set({ paymentAmount: 0 }) // nothing to refund at the provider
+      .where(eq(order.orderNo, orderNo));
+    await refundOrder({ orderNo, operatorId: 'admin' });
+    assert.equal((await rewardOf(orderNo))?.status, 'revoked');
+  }
   await db()
-    .update(order)
-    .set({ paymentAmount: 0 }) // nothing to refund at the provider
-    .where(eq(order.orderNo, orderNo));
-  await refundOrder({ orderNo, operatorId: 'admin' });
-  assert.equal((await rewardOf(orderNo))?.status, 'revoked');
-  const [afterRefund] = await db()
-    .select()
-    .from(credit)
-    .where(eq(credit.id, grant.id));
-  assert.equal(afterRefund.remainingCredits, 0);
+    .update(affiliateReward)
+    .set({ status: 'revoked' })
+    .where(eq(affiliateReward.orderNo, 'SUB-1-renewal'));
 });
 
 test('a refund revokes a cash reward and lowers the balance', async () => {
@@ -480,8 +471,8 @@ test('hold period: cash waits before it can be withdrawn; refunds revoke it firs
 
 test('a manual reward shares the order’s key: one per order', async () => {
   await setRule({
-    affiliate_reward_mode: 'credits',
-    affiliate_reward_credits: '0', // the automatic reward pays nothing
+    affiliate_reward_mode: 'cash_fixed',
+    affiliate_reward_fixed_usd: '0', // the automatic reward pays nothing
   });
   await invite('b7');
   const orderNo = await pay('b7', { amount: 5000 });

@@ -23,7 +23,6 @@ import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import {
-  formatCredits,
   rewardHeadline,
   rewardNote,
   rewardSummary,
@@ -90,7 +89,6 @@ type AffiliateUser = {
 type RewardDetail = {
   inviteTotal: number;
   rewardTotal: number;
-  rewardCredits: number;
   rewardAmounts: CurrencyAmount[];
   withdrawAmounts: CurrencyAmount[];
   rewardBalances: CurrencyAmount[];
@@ -115,9 +113,8 @@ type RewardRow = {
   id: string;
   transactionNo: string;
   orderNo: string | null;
-  rewardType: 'cash' | 'credits' | 'manual' | string;
+  rewardType: 'cash' | 'manual' | string;
   rewardAmount: number;
-  rewardCredits: number | null;
   rewardCurrency: string | null;
   rewardPercent: number | null;
   status: string;
@@ -486,13 +483,6 @@ function AffiliatesPage() {
                 withdrawn: formatAmounts(reward?.withdrawAmounts),
               })}
             </p>
-            {reward?.rewardCredits || rule?.mode === 'credits' ? (
-              <p className="text-muted-foreground text-sm">
-                {m['affiliates.earnings.credits_earned']({
-                  credits: formatCredits(reward?.rewardCredits ?? 0),
-                })}
-              </p>
-            ) : null}
             <p className="text-muted-foreground text-xs">
               {reward?.hasPendingWithdraw
                 ? m['affiliates.withdraw.pending_tip']()
@@ -500,7 +490,7 @@ function AffiliatesPage() {
                   ? m['affiliates.withdraw.min_tip']({
                       min: formatAmounts(minWithdraw),
                     })
-                  : rule?.holdDays && rule.mode !== 'credits'
+                  : rule?.holdDays
                     ? m['affiliates.earnings.hold_tip']({ days: rule.holdDays })
                     : m['affiliates.earnings.commission_tip']()}
             </p>
@@ -818,10 +808,8 @@ function buildColumns(tab: Tab): Column<any>[] {
         header: m['affiliates.table.commission'](),
         cell: (r) => (
           <span className="font-medium whitespace-nowrap">
-            {r.rewardType === 'credits'
-              ? formatCredits(r.rewardCredits ?? 0)
-              : formatMoney(r.rewardAmount, r.rewardCurrency || 'USD')}
-            {r.rewardType !== 'credits' && r.rewardPercent ? (
+            {formatMoney(r.rewardAmount, r.rewardCurrency || 'USD')}
+            {r.rewardPercent ? (
               <span className="text-muted-foreground ml-1 text-xs">
                 ({r.rewardPercent}%)
               </span>

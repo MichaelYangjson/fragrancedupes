@@ -17,10 +17,7 @@ const ONLY_WHEN: Record<string, (c: Record<string, string>) => boolean> = {
   affiliate_reward_percent: (c) => mode(c) === 'cash_percent',
   affiliate_reward_fixed_usd: (c) => mode(c) === 'cash_fixed',
   affiliate_reward_fixed_cny: (c) => mode(c) === 'cash_fixed',
-  affiliate_reward_credits: (c) => mode(c) === 'credits',
-  affiliate_reward_credits_valid_days: (c) => mode(c) === 'credits',
   affiliate_reward_times: (c) => c.affiliate_reward_scope === 'first_n',
-  affiliate_hold_days: (c) => mode(c) !== 'credits',
 };
 
 function mode(c: Record<string, string>) {

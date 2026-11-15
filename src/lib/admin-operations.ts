@@ -694,7 +694,7 @@ export const adminOperations: AdminOperation[] = [
     z
       .object({
         ...search,
-        rewardType: z.enum(['cash', 'credits', 'manual']).optional(),
+        rewardType: z.enum(['cash', 'manual']).optional(),
         status: z.enum(['active', 'revoked']).optional(),
       })
       .strict()

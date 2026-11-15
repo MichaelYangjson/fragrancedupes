@@ -838,10 +838,9 @@ export const affiliateReward = table(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     orderNo: text('order_no').notNull().default(''),
-    rewardType: text('reward_type').notNull().default('cash'), // cash | credits | manual
+    rewardType: text('reward_type').notNull().default('cash'), // cash | manual
     rewardPercent: integer('reward_percent').notNull().default(0),
     rewardAmount: integer('reward_amount').notNull().default(0),
-    rewardCredits: integer('reward_credits').notNull().default(0),
     rewardCurrency: text('reward_currency').notNull().default(''),
     rewardScene: text('reward_scene').notNull().default(''),
     status: text('status').notNull().default('active'), // active | revoked

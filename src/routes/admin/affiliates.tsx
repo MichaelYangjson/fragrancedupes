@@ -108,7 +108,6 @@ interface RewardRow {
   rewardType: string;
   rewardPercent: number;
   rewardAmount: number;
-  rewardCredits: number | null;
   rewardCurrency: string;
   status: string;
   createdAt: string;
@@ -581,19 +580,7 @@ function AffiliatesAdminPage() {
       header: m['admin.affiliates.fields.reward_amount'](),
       className: 'text-right',
       cell: (r) =>
-        r.hasReward && !r.rewardAmount ? (
-          // Credits rewards carry no cash amount.
-          <span
-            className={cn(
-              'text-xs',
-              r.rewardStatus === 'revoked'
-                ? 'text-muted-foreground line-through'
-                : 'text-emerald-700 dark:text-emerald-400'
-            )}
-          >
-            {m['admin.affiliates.reward_type.credits']()}
-          </span>
-        ) : r.hasReward ? (
+        r.hasReward ? (
           <MoneyText
             amount={r.rewardAmount}
             currency={r.rewardCurrency}
@@ -649,7 +636,7 @@ function AffiliatesAdminPage() {
       cell: (r) => (
         <div className="flex flex-col items-end">
           <RewardValue reward={r} />
-          {r.rewardType !== 'credits' && r.rewardPercent > 0 && (
+          {r.rewardPercent > 0 && (
             <span className="text-muted-foreground text-xs">
               {r.rewardPercent}%
             </span>

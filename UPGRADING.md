@@ -60,7 +60,7 @@ referred pays (used their coupon, or signed up through their link), they
 earn by the rule set at Settings → Users → Affiliates:
 
 - cash as a % of the amount paid (default 20%; per-affiliate override in
-  the admin), cash as a fixed amount per payment (USD and CNY), or credits;
+  the admin), or cash as a fixed amount per payment (USD and CNY);
 - on the buyer's first payment (default), every payment (renewals
   included), or the first N payments.
 
@@ -70,9 +70,7 @@ after a hold period (default 30 days, so a refund or chargeback in that
 window is revoked before any payout), and only once the balance reaches the
 minimum (default $50 / ¥300). Both are settings; the rules can also be
 edited on the Program settings tab of `/admin/affiliates` (needs the settings
-permissions). Credits go straight to the
-affiliate's account. A refund revokes the reward (credits as far as
-unspent). Coupons only discount the buyer (1% up to an admin max, default
+permissions). A refund revokes the reward. Coupons only discount the buyer (1% up to an admin max, default
 10%). Public page: `/affiliates`.
 
 New: `src/modules/affiliates/`, `src/config/affiliates.ts`,

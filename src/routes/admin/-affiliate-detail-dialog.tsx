@@ -5,7 +5,6 @@ import { tDynamic } from '@/core/i18n/dynamic';
 import { apiGet, type PageResult } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
-import { formatCredits } from '@/blocks/affiliate-reward-rule';
 import { DataTable, type Column } from '@/components/data-table';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -56,7 +55,6 @@ interface DetailSummary {
   affiliate: (AffiliateRow & { effectiveCommissionPercent: number }) | null;
   inviteTotal: number;
   rewardTotal: number;
-  rewardCredits: number;
   rewardAmounts: CurrencyAmount[];
   withdrawAmounts: CurrencyAmount[];
   rewardBalances: CurrencyAmount[];
@@ -94,7 +92,6 @@ interface DetailReward {
   orderNo: string;
   rewardType: string;
   rewardAmount: number;
-  rewardCredits: number | null;
   rewardCurrency: string;
   status: string;
   createdAt: string;
@@ -193,14 +190,6 @@ export function AffiliateDetailDialog({
       label: m['admin.affiliates.detail.reward_earned'](),
       value: formatAmounts(summary?.rewardAmounts),
     },
-    ...(summary?.rewardCredits
-      ? [
-          {
-            label: m['admin.affiliates.detail.credits_earned'](),
-            value: formatCredits(summary.rewardCredits),
-          },
-        ]
-      : []),
     {
       label: m['admin.affiliates.detail.reward_withdrawn'](),
       value: formatAmounts(summary?.withdrawAmounts),

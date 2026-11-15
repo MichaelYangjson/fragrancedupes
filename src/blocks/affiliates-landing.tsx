@@ -126,11 +126,9 @@ export function AffiliatesLanding() {
           label: m['landing.affiliates.earn_reward'](),
           value: rewardHeadline(rule),
           note:
-            rule.mode === 'cash_percent'
-              ? m['landing.affiliates.earn_reward_percent']()
-              : rule.mode === 'cash_fixed'
-                ? m['landing.affiliates.earn_reward_fixed']()
-                : m['landing.affiliates.earn_reward_credits'](),
+            rule.mode === 'cash_fixed'
+              ? m['landing.affiliates.earn_reward_fixed']()
+              : m['landing.affiliates.earn_reward_percent'](),
           extra: rewardNote(rule),
         },
         {

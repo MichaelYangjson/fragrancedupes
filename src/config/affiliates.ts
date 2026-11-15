@@ -6,24 +6,19 @@
  * until those settings are saved. A paid order belongs to an affiliate when
  * the buyer used their coupon code, or signed up through their invite link.
  *
- * - Mode: cash as a percentage of the amount paid, cash as a fixed amount per
- *   payment, or credits granted to the affiliate's account.
+ * - Mode: cash as a percentage of the amount paid, or a fixed amount per
+ *   payment. The program pays cash only (no credits).
  * - Scope: the buyer's first payment only, every payment (subscription
  *   renewals included), or the first N payments.
  * - Coupons are a separate discount for the buyer (up to the max percent);
  *   they don't change the affiliate's reward.
- * - A refunded order revokes its reward (credits are taken back as far as
- *   they are unspent).
+ * - A refunded order revokes its reward.
  * - Cash rewards wait `holdDays` before they can be withdrawn, so a refund
  *   or chargeback in that window is revoked before any payout. Each reward
  *   keeps the hold it was earned with (`affiliate_reward.available_at`).
  */
 
-export const AFFILIATE_REWARD_MODES = [
-  'cash_percent',
-  'cash_fixed',
-  'credits',
-] as const;
+export const AFFILIATE_REWARD_MODES = ['cash_percent', 'cash_fixed'] as const;
 export type AffiliateRewardMode = (typeof AFFILIATE_REWARD_MODES)[number];
 
 export const AFFILIATE_REWARD_SCOPES = ['first', 'every', 'first_n'] as const;
@@ -36,9 +31,6 @@ export type AffiliateRewardRule = {
   /** cash_fixed: per payment, minor units, by order currency. */
   fixedUsd: number;
   fixedCny: number;
-  /** credits: per payment, and how long they last (0 = never expire). */
-  credits: number;
-  creditsValidDays: number;
   scope: AffiliateRewardScope;
   /** first_n: how many of the buyer's payments earn. */
   times: number;
@@ -58,8 +50,6 @@ export const DEFAULT_AFFILIATE_REWARD_RULE: AffiliateRewardRule = {
   percent: 20,
   fixedUsd: 500, // $5
   fixedCny: 3000, // ¥30
-  credits: 1000,
-  creditsValidDays: 0,
   scope: 'first',
   times: 3,
   couponMaxPercent: 10,
@@ -155,13 +145,6 @@ export function getAffiliateRewardRule(
       0,
       100_000_000,
       100
-    ),
-    credits: intSetting(c.affiliate_reward_credits, d.credits, 0, 100_000_000),
-    creditsValidDays: intSetting(
-      c.affiliate_reward_credits_valid_days,
-      d.creditsValidDays,
-      0,
-      36_500
     ),
     scope,
     times: intSetting(c.affiliate_reward_times, d.times, 1, 1000),

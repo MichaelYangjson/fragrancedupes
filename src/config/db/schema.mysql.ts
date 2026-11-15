@@ -752,10 +752,9 @@ export const affiliateReward = table(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     orderNo: varchar191('order_no').notNull().default(''),
-    rewardType: varchar191('reward_type').notNull().default('cash'), // cash | credits | manual
+    rewardType: varchar191('reward_type').notNull().default('cash'), // cash | manual
     rewardPercent: int('reward_percent').notNull().default(0),
     rewardAmount: int('reward_amount').notNull().default(0),
-    rewardCredits: int('reward_credits').notNull().default(0),
     rewardCurrency: varchar191('reward_currency').notNull().default(''),
     rewardScene: varchar191('reward_scene').notNull().default(''),
     status: varchar191('status').notNull().default('active'), // active | revoked

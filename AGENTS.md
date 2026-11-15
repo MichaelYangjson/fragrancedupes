@@ -474,15 +474,15 @@ auto approve). Public page: `/affiliates`.
 
 - What affiliates earn is an admin setting (Settings → Users → Affiliates),
   parsed by `getAffiliateRewardRule()` in `src/config/affiliates.ts`: cash as
-  a % of the amount paid (an affiliate may have their own %), cash as a
-  fixed amount per payment (USD / CNY), or credits; on the buyer's first
-  payment, every payment (renewals too), or the first N.
+  a % of the amount paid (an affiliate may have their own %) or a fixed
+  amount per payment (USD / CNY); on the buyer's first payment, every
+  payment (renewals too), or the first N. The program pays cash only;
+  rewarding invites with credits is a separate feature.
 - A paid order belongs to the owner of the coupon it used (for a renewal:
   the coupon its subscription started with), else to the buyer's inviter.
   The reward is planned by `planAffiliateReward()` and written inside the
-  order's atomic write, keyed `aff_<orderNo>` (one per order; in credits
-  mode the affiliate's credit grant uses the same key). A refund revokes it
-  and takes back unspent credits.
+  order's atomic write, keyed `aff_<orderNo>` (one per order). A refund
+  revokes it.
 - Invite links are `?<param>=<code>` on any page (param is the admin
   setting `affiliate_invite_param`, default `ref`) or the short
   `/i/<code>`. `src/server.ts` keeps the code in a cookie (`ivt`) only when
