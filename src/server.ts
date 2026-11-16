@@ -2,7 +2,6 @@ import handler from '@tanstack/react-start/server-entry';
 
 import { envConfigs } from './config';
 import {
-  AFFILIATE_INVITE_CODE_PATTERN,
   AFFILIATE_INVITE_COOKIE,
   AFFILIATE_INVITE_COOKIE_MAX_AGE,
 } from './config/affiliates';
@@ -13,7 +12,6 @@ import {
   sanitizeReferrer,
   sanitizeUtm,
 } from './lib/cookie';
-import { baseLocale, locales } from './paraglide/runtime.js';
 import { paraglideMiddleware } from './paraglide/server.js';
 import { activeInviteParam, isLiveInviteCode } from './server/affiliates';
 
@@ -99,34 +97,9 @@ function withPoweredBy(response: Response): Response {
 
 // Affiliate invite links: any page with `?<param>=<code>` (param set by the
 // admin, default `ref`) remembers the code in a cookie until sign-up, when the
-// auth hook records the inviter→invitee relationship. `/i/<code>` (or
-// `/<locale>/i/<code>`) is a short form that redirects home with the param.
+// auth hook records the inviter→invitee relationship.
 function inviteCookie(code: string): string {
   return `${AFFILIATE_INVITE_COOKIE}=${encodeURIComponent(code)}; Max-Age=${AFFILIATE_INVITE_COOKIE_MAX_AGE}; Path=/; SameSite=Lax`;
-}
-
-async function handleInviteShortlink(req: Request): Promise<Response | null> {
-  if (req.method !== 'GET' && req.method !== 'HEAD') return null;
-  const url = new URL(req.url);
-  const match = url.pathname.match(/^(?:\/([^/]+))?\/i\/([^/]+)\/?$/);
-  if (!match) return null;
-  const [, localeSeg, code] = match;
-  if (localeSeg && !locales.includes(localeSeg as never)) return null;
-  if (!AFFILIATE_INVITE_CODE_PATTERN.test(code)) return null;
-  const param = await activeInviteParam();
-  if (!param) return null; // program off: a normal 404
-  const base = localeSeg && localeSeg !== baseLocale ? `/${localeSeg}` : '/';
-  const target = new URL(base, url.origin);
-  url.searchParams.forEach((value, key) => {
-    if (key !== param) target.searchParams.set(key, value);
-  });
-  target.searchParams.set(param, code);
-  // Relative Location: behind a proxy url.origin may be an internal host.
-  // The landing request sets the cookie once it has checked the code.
-  return new Response(null, {
-    status: 302,
-    headers: { location: target.pathname + target.search },
-  });
 }
 
 /** The invite code a request carries in the invite param, if it is live. */
@@ -155,8 +128,6 @@ export default {
     // Wrap the whole request so anything before/after the handler shares
     // the same db client too.
     return runWithDbScope(async () => {
-      const inviteRedirect = await handleInviteShortlink(req);
-      if (inviteRedirect) return withPoweredBy(inviteRedirect);
       return handleRequest(req);
     });
   },

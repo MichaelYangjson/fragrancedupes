@@ -53,7 +53,7 @@ top of Settings → Users → Affiliates and of the Program settings tab of
 `/admin/affiliates`). While it is off nothing runs: no invites recorded, no
 rewards on payments. Users apply at `/settings/affiliates` (reviewed at
 `/admin/affiliates`, or approved at once with auto approve), share invite
-links (`?ref=<code>` on any page, the parameter name being a setting, or `/i/<code>`; an admin can
+links (`?ref=<code>` on any page, the parameter name being a setting; an admin can
 reserve words, such as brand names, that affiliates' own codes may not
 contain). When a buyer who signed up through their link pays, they earn
 a percentage of it in cash (default 20%, at most 50%; a per-affiliate

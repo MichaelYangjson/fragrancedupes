@@ -491,8 +491,7 @@ auto approve). Public page: `/affiliates`.
   written inside the order's atomic write, keyed `aff_<orderNo>` (one per
   order). A refund revokes it.
 - Invite links are `?<param>=<code>` on any page (param is the admin
-  setting `affiliate_invite_param`, default `ref`) or the short
-  `/i/<code>`. `src/server.ts` keeps the code in a cookie (`ivt`) only when
+  setting `affiliate_invite_param`, default `ref`). `src/server.ts` keeps the code in a cookie (`ivt`) only when
   it is an approved affiliate's (so `?ref=producthunt` never replaces a real
   invite), and the sign-up hook records `affiliate_invite`. An affiliate's
   own invite codes may not contain the admin's reserved words

@@ -683,7 +683,7 @@ export const affiliateUser = table('affiliate_user', {
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 });
 
-// Invite links (`?ref=<code>` on any page, or `/i/<code>`), one per channel.
+// Invite links (`?ref=<code>` on any page), one per channel.
 export const affiliateInviteCode = table(
   'affiliate_invite_code',
   {
