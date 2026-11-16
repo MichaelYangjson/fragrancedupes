@@ -52,8 +52,10 @@ The admin sidebar has a **Changelog** entry (`/admin/updates`, under Agent
 API). It lists this template's releases from `https://shipany.ai/api/updates`
 in the admin's language (English when the site doesn't have it), marks the
 ones newer than the project, and links each to its notes on shipany.ai
-(tagged `utm_source=shipany-tanstack`, never your domain; the links
-send no Referer). Admins only; the server fetches the list
+(tagged `utm_source=shipany-tanstack`; like any outbound link, the browser
+sends its default Referer, which is your site's origin only, never the
+path. Add `noreferrer` to the links in `src/routes/admin/updates.tsx` if you
+don't want that). Admins only; the server fetches the list
 and caches it for an hour, and the page still works when the site can't
 be reached.
 
