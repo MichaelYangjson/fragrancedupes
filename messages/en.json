@@ -329,6 +329,7 @@
   "admin.stats.open_tickets": "Open Tickets",
   "admin.stats.open_tickets_hint": "Awaiting reply",
   "admin.nav.agent": "Agent API",
+  "admin.nav.updates": "Changelog",
   "admin.agent.title": "Agent API",
   "admin.agent.description": "Let agents operate this admin panel through Skills or MCP.",
   "admin.agent.open": "Open",
@@ -1632,5 +1633,14 @@
   "admin.settings.dataany.error_toast": "Couldn't connect DataAny. Please try again.",
   "admin.settings.dataany.disconnected_toast": "DataAny disconnected",
   "admin.settings.fields.dataany_website_id": "Website ID",
-  "admin.settings.tips.dataany_website_id": "The data-website-id value from the tracking code in DataAny site settings (starts with da_)."
+  "admin.settings.tips.dataany_website_id": "The data-website-id value from the tracking code in DataAny site settings (starts with da_).",
+  "admin.updates.title": "Changelog",
+  "admin.updates.description": "What changed in each release of this template. Click one to read it on the ShipAny site.",
+  "admin.updates.view_all": "Full changelog",
+  "admin.updates.current": "Your template version: v{version}",
+  "admin.updates.behind": "{count} newer release(s) available",
+  "admin.updates.new": "New",
+  "admin.updates.installed": "Current",
+  "admin.updates.empty": "No releases yet.",
+  "admin.updates.unavailable": "Couldn't load the changelog right now. Use \"Full changelog\" to read it on the ShipAny site."
 }

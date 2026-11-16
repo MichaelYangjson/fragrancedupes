@@ -329,6 +329,7 @@
   "admin.stats.open_tickets": "待处理工单",
   "admin.stats.open_tickets_hint": "等待回复",
   "admin.nav.agent": "Agent 接入",
+  "admin.nav.updates": "更新日志",
   "admin.agent.title": "Agent 接入",
   "admin.agent.description": "让 Agent 通过 Skills 或 MCP 操作管理后台。",
   "admin.agent.open": "打开",
@@ -1632,5 +1633,14 @@
   "admin.settings.dataany.error_toast": "连接 DataAny 失败，请重试",
   "admin.settings.dataany.disconnected_toast": "已断开 DataAny",
   "admin.settings.fields.dataany_website_id": "网站 ID",
-  "admin.settings.tips.dataany_website_id": "DataAny 站点设置里跟踪代码中的 data-website-id（以 da_ 开头）。"
+  "admin.settings.tips.dataany_website_id": "DataAny 站点设置里跟踪代码中的 data-website-id（以 da_ 开头）。",
+  "admin.updates.title": "更新日志",
+  "admin.updates.description": "当前模板每个版本的更新内容，点击可在 ShipAny 官网查看详情。",
+  "admin.updates.view_all": "完整更新日志",
+  "admin.updates.current": "当前模板版本：v{version}",
+  "admin.updates.behind": "有 {count} 个新版本",
+  "admin.updates.new": "新版本",
+  "admin.updates.installed": "当前版本",
+  "admin.updates.empty": "暂无更新记录。",
+  "admin.updates.unavailable": "暂时无法获取更新日志，可点击「完整更新日志」前往 ShipAny 官网查看。"
 }

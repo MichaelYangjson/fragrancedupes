@@ -4,6 +4,7 @@ import {
   CreditCard,
   FolderOpen,
   Handshake,
+  History,
   Home,
   LayoutDashboard,
   Settings,
@@ -75,6 +76,11 @@ function AdminLayout() {
       href: '/admin/agent',
       label: m['admin.nav.agent'](),
       icon: Bot,
+    },
+    {
+      href: '/admin/updates',
+      label: m['admin.nav.updates'](),
+      icon: History,
     },
     {
       href: '/admin/settings',

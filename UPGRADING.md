@@ -46,6 +46,22 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-11-16: Template changelog in the admin
+
+The admin sidebar has a **Changelog** entry (`/admin/updates`, under Agent
+API). It lists this template's releases from `https://shipany.ai/api/updates`
+in the admin's language (English when the site doesn't have it), marks the
+ones newer than the project, and links each to its notes on shipany.ai
+(with `utm_source=<your host>`). Admins only; the server fetches the list
+and caches it for an hour, and the page still works when the site can't
+be reached.
+
+- New `src/config/template.ts`: set `TEMPLATE_VERSION` to the template
+  release you have pulled, and bump it on every later pull. Leave
+  `TEMPLATE_NAME` alone.
+- To remove the page, delete `src/routes/admin/updates.tsx`, its API route
+  and the sidebar entry in `src/routes/admin/route.tsx`.
+
 ## 2026-11-14: Affiliate program (off by default)
 
 A referral program behind one master switch (`affiliates_enabled`, at the

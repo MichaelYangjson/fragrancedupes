@@ -567,6 +567,14 @@ read with `useAppearance()` from `@/hooks/use-appearance`.
 - Don't hard-code `ThemeProvider` props or `AppSidebar` `variant` /
   `collapsible`. They carry the admin's settings.
 
+### Template changelog (admin)
+
+`/admin/updates` lists this template's releases, read by
+`src/server/template-updates.ts` from `TEMPLATE_UPDATES_API` (shipany.ai,
+cached for an hour; links must stay on that origin and get utm tags). The
+project's own release is `TEMPLATE_VERSION` in `src/config/template.ts`:
+bump it together with each release entry on shipany.ai/updates.
+
 ### shadcn/ui v4 (Base Nova)
 
 - **No `asChild` prop.** Use `className={cn(buttonVariants())}` on Link instead.
