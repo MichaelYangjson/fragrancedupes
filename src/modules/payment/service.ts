@@ -453,7 +453,6 @@ export async function settleCheckoutOrder(
     const affiliateReward = await planAffiliateReward({
       ...existingOrder,
       paymentAmount: paymentInfo?.paymentAmount,
-      paymentCurrency: paymentInfo?.paymentCurrency,
     });
 
     let claimed = false;

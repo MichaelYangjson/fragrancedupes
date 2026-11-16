@@ -815,23 +815,13 @@ type PaidOrderLike = {
   orderNo: string;
   amount: number;
   currency: string;
-  /** What the provider actually charged (after its own coupons), if known. */
+  /** What the buyer actually paid, as reported by the payment provider. */
   paymentAmount?: number | null;
-  paymentCurrency?: string | null;
 };
 
-/**
- * What the buyer actually paid: the provider's charged amount when it is in
- * the order's currency (a Stripe promotion code lowers it), else the list
- * price.
- */
+/** What the buyer actually paid (the order amount if none was reported). */
 function chargedAmount(o: PaidOrderLike): number {
-  const sameCurrency =
-    !o.paymentCurrency ||
-    o.paymentCurrency.toLowerCase() === (o.currency || '').toLowerCase();
-  const charged =
-    o.paymentAmount != null && sameCurrency ? o.paymentAmount : o.amount;
-  return Math.max(charged || 0, 0);
+  return Math.max((o.paymentAmount ?? o.amount) || 0, 0);
 }
 
 /** Steps for the order-paid atomic write (the reward row). */
