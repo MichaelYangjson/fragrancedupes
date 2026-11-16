@@ -30,7 +30,7 @@ execFileSync(
 
 const { db } = await import('../src/core/db');
 const schema = await import('../src/config/db/schema');
-const { settleCheckoutOrder, refundOrder } =
+const { settleCheckoutOrder, handleSubscriptionRenewal, refundOrder } =
   await import('../src/modules/payment/service');
 const { saveConfigs } = await import('../src/modules/config/service');
 const affiliates = await import('../src/modules/affiliates/service');
@@ -152,11 +152,20 @@ async function cashBalance() {
 }
 
 async function refund(orderNo: string) {
+  const [row] = await db()
+    .select({ paymentAmount: order.paymentAmount })
+    .from(order)
+    .where(eq(order.orderNo, orderNo));
+  // Nothing to refund at the provider in tests; restore the charge after.
   await db()
     .update(order)
-    .set({ paymentAmount: 0 }) // nothing to refund at the provider
+    .set({ paymentAmount: 0 })
     .where(eq(order.orderNo, orderNo));
   await refundOrder({ orderNo, operatorId: 'admin' });
+  await db()
+    .update(order)
+    .set({ paymentAmount: row.paymentAmount })
+    .where(eq(order.orderNo, orderNo));
 }
 
 test('rule: 20% by default, at most 50%, invalid values fall back', async () => {
@@ -230,6 +239,92 @@ test('a subscription’s first payment earns; a provider coupon is fine', async 
     { paymentAmount: 0, paymentCurrency: 'usd' }
   );
   assert.equal(await rewardOf(freeOrder), undefined);
+});
+
+test('a free trial earns on its first real charge (a renewal), once', async () => {
+  const buyer = await newBuyer();
+  await invite(buyer);
+  const DAY = 86_400_000;
+  const start = new Date('2026-10-01T00:00:00Z');
+  const trialEnd = new Date(start.getTime() + 7 * DAY);
+  const orderNo = `ORD-${++seq}`;
+  await db()
+    .insert(order)
+    .values({
+      id: orderNo,
+      orderNo,
+      userId: buyer,
+      status: 'created',
+      amount: 1000,
+      currency: 'usd',
+      paymentType: 'subscription',
+      paymentProvider: 'stripe',
+      paymentSessionId: `cs_${orderNo}`,
+      checkoutInfo: '{}',
+    });
+  const [row] = await db()
+    .select()
+    .from(order)
+    .where(eq(order.orderNo, orderNo));
+  // Trial start: the checkout charges $0.
+  await settleCheckoutOrder(
+    row,
+    {
+      paymentStatus: 'paid',
+      paymentResult: { id: row.paymentSessionId },
+      paymentInfo: { paidAt: start, paymentAmount: 0, paymentCurrency: 'usd' },
+      subscriptionId: `sub_${orderNo}`,
+      subscriptionResult: {},
+      subscriptionInfo: {
+        status: 'trialing',
+        amount: 1000,
+        currency: 'usd',
+        interval: 'month',
+        intervalCount: 1,
+        currentPeriodStart: start,
+        currentPeriodEnd: trialEnd,
+      },
+    },
+    'stripe'
+  );
+  assert.equal(await rewardOf(orderNo), undefined);
+
+  const renew = (periodStart: Date, transactionId: string) =>
+    handleSubscriptionRenewal(
+      {
+        paymentStatus: 'paid',
+        paymentResult: { id: transactionId },
+        paymentInfo: {
+          transactionId,
+          paidAt: periodStart,
+          paymentAmount: 1000,
+          paymentCurrency: 'usd',
+        },
+        subscriptionId: `sub_${orderNo}`,
+        subscriptionInfo: {
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: new Date(periodStart.getTime() + 30 * DAY),
+        },
+      },
+      'stripe'
+    );
+  const rewardsOf = () =>
+    db()
+      .select()
+      .from(affiliateReward)
+      .innerJoin(order, eq(order.orderNo, affiliateReward.orderNo))
+      .where(eq(order.userId, buyer));
+
+  // The first real charge after the trial earns 20%.
+  await renew(trialEnd, `pi_${orderNo}_1`);
+  let rewards = await rewardsOf();
+  assert.equal(rewards.length, 1);
+  assert.equal(rewards[0].affiliate_reward.rewardAmount, 200);
+
+  // The next renewal earns nothing.
+  await renew(new Date(trialEnd.getTime() + 30 * DAY), `pi_${orderNo}_2`);
+  rewards = await rewardsOf();
+  assert.equal(rewards.length, 1);
 });
 
 test('master switch off: payments earn nothing', async () => {

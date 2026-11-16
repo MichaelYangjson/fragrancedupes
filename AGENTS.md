@@ -476,7 +476,10 @@ auto approve). Public page: `/affiliates`.
   cash, a % of the referred buyer's FIRST payment only (setting
   `affiliate_reward_percent`, default 20, at most 50; an admin may give one
   affiliate their own % under the same cap). Renewals and later payments
-  earn nothing. Rewarding invites with credits is a separate feature.
+  earn nothing. "First payment" means the first one that charged money:
+  a free trial's $0 start doesn't count, so its first real charge (a
+  renewal, which also calls `planAffiliateReward`) earns. Rewarding
+  invites with credits is a separate feature.
 - No buyer discounts or affiliate coupon codes: a paid order belongs to the
   buyer's inviter (recorded at sign-up). Its commission is a % of what was
   charged, so a provider-side coupon (e.g. a Stripe promotion code) simply

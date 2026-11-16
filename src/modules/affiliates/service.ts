@@ -848,7 +848,12 @@ async function attributeOrder(
     : null;
 }
 
-/** How many payments the buyer made before this order (refunded ones too). */
+/**
+ * How many charged payments the buyer made before this order (refunded ones
+ * too). A $0 order (a free trial's start, a 100% coupon) charged nothing, so
+ * it doesn't count: the first real charge, often a renewal, is the first
+ * payment.
+ */
 async function priorPaymentCount(userId: string, orderNo?: string) {
   const [prior] = await db()
     .select({ total: count() })
@@ -857,7 +862,8 @@ async function priorPaymentCount(userId: string, orderNo?: string) {
       and(
         eq(order.userId, userId),
         orderNo ? ne(order.orderNo, orderNo) : undefined,
-        inArray(order.status, ['paid', 'refunding', 'refunded'])
+        inArray(order.status, ['paid', 'refunding', 'refunded']),
+        sql`coalesce(${order.paymentAmount}, ${order.amount}) > 0`
       )
     );
   return Number(prior?.total ?? 0);
@@ -867,8 +873,9 @@ async function priorPaymentCount(userId: string, orderNo?: string) {
  * The affiliate reward for a paid order, or null. Reads only; never throws
  * (affiliate accounting must not block a payment).
  *
- * Only the buyer's first payment earns (refunded ones count, so
- * refund-and-rebuy can't reset it). The commission is a percent of what
+ * Only the buyer's first charged payment earns, whether a checkout or a
+ * subscription renewal (a free trial ends in a renewal). Refunded ones
+ * count, so refund-and-rebuy can't reset it. The commission is a percent of what
  * was actually charged (see `chargedAmount`).
  */
 export async function planAffiliateReward(

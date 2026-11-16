@@ -367,7 +367,8 @@ export async function settleCheckoutOrder(
     const orderUpdate: Record<string, any> = {
       status: OrderStatus.PAID,
       paymentResult: JSON.stringify(session.paymentResult),
-      paymentAmount: paymentInfo?.paymentAmount || null,
+      // ?? keeps a $0 charge (a free trial's start) as 0, not unknown.
+      paymentAmount: paymentInfo?.paymentAmount ?? null,
       paymentCurrency: paymentInfo?.paymentCurrency || null,
       paymentEmail: paymentInfo?.paymentEmail || null,
       paidAt: paymentInfo?.paidAt || new Date(),
@@ -580,6 +581,16 @@ export async function handleSubscriptionRenewal(
     status: 'active',
   };
 
+  // A free trial's first real charge arrives as a renewal: it may be the
+  // buyer's first payment, so it can earn the inviter's commission.
+  const affiliateReward = await planAffiliateReward({
+    userId: existingSub.userId,
+    orderNo: renewalOrderNo,
+    amount: existingSub.amount,
+    currency: existingSub.currency,
+    paymentAmount: paymentInfo?.paymentAmount,
+  });
+
   let claimed = false;
   try {
     await atomic((q) => [
@@ -646,6 +657,8 @@ export async function handleSubscriptionRenewal(
         paymentUserId: paymentInfo?.paymentUserId,
       }),
       newCredit && q.insert(credit).values(newCredit),
+      // 5. Affiliate reward, when this is the buyer's first charge.
+      ...(affiliateReward ? affiliateReward(q) : []),
     ]);
     claimed = true;
   } catch (error) {

@@ -57,8 +57,10 @@ links (`?ref=<code>` on any page, the parameter name being a setting, or `/i/<co
 reserve words, such as brand names, that affiliates' own codes may not
 contain). When a buyer who signed up through their link makes their
 first payment, they earn a percentage of it in cash (default 20%, at
-most 50%; a per-affiliate override in the admin, same cap). Renewals and
-later payments earn nothing. Buyers get no discount from the program.
+most 50%; a per-affiliate override in the admin, same cap), on what
+the provider actually charged. A free trial earns on its first real
+charge. Renewals and later payments earn nothing. Settlement now stores
+a $0 charge as `payment_amount = 0` (it used to store null). Buyers get no discount from the program.
 
 Cash builds a balance (per currency) that affiliates ask to withdraw; an
 admin pays by hand and marks it done. A cash reward becomes withdrawable
