@@ -636,7 +636,7 @@ export const adminOperations: AdminOperation[] = [
   ),
   op(
     'affiliates_list',
-    'List affiliates (referral program members) with their own commission percent, invite links and coupon codes. status=pending is the application queue. Search matches email, name, user id, invite link or coupon code.',
+    'List affiliates (referral program members) with their own commission percent and invite links. status=pending is the application queue. Search matches email, name, user id or invite link.',
     'affiliates.read',
     'GET',
     'affiliates',
@@ -663,7 +663,7 @@ export const adminOperations: AdminOperation[] = [
   ),
   op(
     'affiliates_detail',
-    "One affiliate's records by userId: kind=summary (balances, links, coupons), invites, rewards or withdraws.",
+    "One affiliate's records by userId: kind=summary (balances, links), invites, rewards or withdraws.",
     'affiliates.read',
     'GET',
     'affiliates/detail',

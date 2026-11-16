@@ -42,13 +42,7 @@ export interface AffiliateRow {
   effectiveCommissionPercent: number;
   applyReason: string;
   createdAt: string;
-  coupons: { code: string; discountPercent: number; isDefault: boolean }[];
-  inviteCodes: {
-    code: string;
-    isDefault: boolean;
-    couponMode: string;
-    couponCode: string | null;
-  }[];
+  inviteCodes: { code: string; isDefault: boolean }[];
 }
 
 interface DetailSummary {
@@ -60,19 +54,7 @@ interface DetailSummary {
   rewardBalances: CurrencyAmount[];
   pendingBalances?: CurrencyAmount[];
   hasPendingWithdraw: boolean;
-  coupons: {
-    id: string;
-    code: string;
-    discountPercent: number;
-    isDefault: boolean;
-  }[];
-  inviteCodes: {
-    id: string;
-    code: string;
-    isDefault: boolean;
-    couponMode: string;
-    couponId: string | null;
-  }[];
+  inviteCodes: { id: string; code: string; isDefault: boolean }[];
 }
 
 interface DetailInvite {
@@ -177,9 +159,6 @@ export function AffiliateDetailDialog({
 
   const summary = summaryQuery.data;
   const info = summary?.affiliate ?? affiliate;
-  const couponCodeById = new Map(
-    (summary?.coupons ?? []).map((c) => [c.id, c.code])
-  );
 
   const cards = [
     {
@@ -359,7 +338,7 @@ export function AffiliateDetailDialog({
           ))}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           <div className="rounded-lg border p-3">
             <p className="text-muted-foreground mb-2 text-xs">
               {m['admin.affiliates.fields.invite_codes']()}
@@ -374,40 +353,6 @@ export function AffiliateDetailDialog({
                         {m['admin.affiliates.default_badge']()}
                       </Badge>
                     )}
-                    <span className="text-muted-foreground text-xs">
-                      {c.couponMode === 'coupon'
-                        ? couponCodeById.get(c.couponId ?? '') ||
-                          tDynamic('admin.affiliates.coupon_mode.coupon')
-                        : tDynamic(
-                            `admin.affiliates.coupon_mode.${c.couponMode}`
-                          )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground text-sm">—</p>
-            )}
-          </div>
-          <div className="rounded-lg border p-3">
-            <p className="text-muted-foreground mb-2 text-xs">
-              {m['admin.affiliates.fields.coupons']()}
-            </p>
-            {summary?.coupons.length ? (
-              <ul className="space-y-1 text-sm">
-                {summary.coupons.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs">{c.code}</span>
-                    {c.isDefault && (
-                      <Badge variant="secondary">
-                        {m['admin.affiliates.default_badge']()}
-                      </Badge>
-                    )}
-                    <span className="text-muted-foreground text-xs">
-                      {m['admin.affiliates.coupon_share']({
-                        share: c.discountPercent,
-                      })}
-                    </span>
                   </li>
                 ))}
               </ul>

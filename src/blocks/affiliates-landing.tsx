@@ -100,10 +100,6 @@ export function AffiliatesLanding() {
       a: m['landing.affiliates.faq_split_a'](),
     },
     {
-      q: m['landing.affiliates.faq_coupon_q'](),
-      a: m['landing.affiliates.faq_coupon_a'](),
-    },
-    {
       q: m['landing.affiliates.faq_renewals_q'](),
       a: m['landing.affiliates.faq_renewals_a'](),
     },
@@ -134,9 +130,12 @@ export function AffiliatesLanding() {
           extra: '',
         },
         {
-          label: m['landing.affiliates.earn_coupon'](),
-          value: m['landing.affiliates.earn_coupon_value'](),
-          note: m['landing.affiliates.earn_coupon_note'](),
+          label: m['landing.affiliates.earn_hold'](),
+          value:
+            rule.holdDays > 0
+              ? m['landing.affiliates.earn_hold_value']({ days: rule.holdDays })
+              : m['landing.affiliates.earn_hold_now'](),
+          note: m['landing.affiliates.earn_hold_note'](),
           extra: '',
         },
       ]

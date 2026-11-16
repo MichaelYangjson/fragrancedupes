@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import {
   Check,
   Folder,
@@ -12,16 +12,13 @@ import {
   Puzzle,
   Sparkles,
   Terminal,
-  TicketPercent,
-  X,
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useSession } from '@/core/auth/client';
 import { useRouter } from '@/core/i18n/navigation';
-import { percentOf } from '@/config/affiliates';
-import { apiGet, apiPost } from '@/lib/api-client';
+import { apiPost } from '@/lib/api-client';
 import { currentPathWithQuery } from '@/lib/redirect';
 import { m } from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
@@ -35,25 +32,6 @@ import {
   type PricingGroup,
   type PricingPlan,
 } from '@/components/pricing-table';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-
-type AppliedCoupon = { code: string; discount_percent: number };
-type ReferralCoupon = AppliedCoupon & { locked?: boolean };
-
-/** Price after a percentage coupon, in minor units — the same math as checkout. */
-function discountedCents(cents: number, percent: number): number | null {
-  const off = percentOf(cents, percent);
-  return off > 0 && off < cents ? cents - off : null;
-}
-
-function formatCents(cents: number, currency = 'usd') {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency.toUpperCase(),
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
-}
 
 const ALL_PROVIDERS: PaymentProvider[] = [
   'stripe',
@@ -73,102 +51,6 @@ export function Pricing({ title }: { title?: string } = {}) {
   const [pendingPlan, setPendingPlan] = useState<PricingPlan | null>(null);
   const [loadingProvider, setLoadingProvider] =
     useState<PaymentProvider | null>(null);
-
-  // ── Affiliate coupons (only while the program is on) ──
-  const affiliatesEnabled = configs.affiliates_enabled === 'true';
-  const [couponOpen, setCouponOpen] = useState(false);
-  const [couponInput, setCouponInput] = useState('');
-  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
-  const [couponError, setCouponError] = useState('');
-  // The buyer is entering a code to replace their inviter's (locked) coupon.
-  const [replacingCoupon, setReplacingCoupon] = useState(false);
-
-  const couponErrorText = (message?: string) =>
-    message === 'Cannot use your own coupon'
-      ? m['landing.pricing.coupon_own']()
-      : message === 'Coupons apply to your first purchase only'
-        ? m['landing.pricing.coupon_first_only']()
-        : m['landing.pricing.coupon_invalid']();
-
-  const validateCoupon = useMutation({
-    mutationFn: (code: string) =>
-      apiGet<AppliedCoupon>(
-        `/api/affiliates/coupon?code=${encodeURIComponent(code)}`
-      ),
-    onSuccess: (data) => {
-      setCoupon(data);
-      setCouponError('');
-      setReplacingCoupon(false);
-    },
-    onError: (e: Error) => {
-      // While replacing the inviter's coupon, a bad code leaves it in place.
-      if (!replacingCoupon) setCoupon(null);
-      setCouponError(couponErrorText(e.message));
-    },
-  });
-
-  // The coupon to prefill: the recorded inviter's (`locked` — checkout applies
-  // it whenever no other code is sent) or a clicked invite link's (a prefill
-  // the buyer may clear).
-  const referralQuery = useQuery({
-    queryKey: ['pricing-referral-coupon', session?.user?.id ?? null],
-    queryFn: () =>
-      apiGet<{ coupon: ReferralCoupon | null }>(
-        '/api/affiliates/referral-coupon'
-      ),
-    enabled: affiliatesEnabled,
-  });
-  const referralCoupon = referralQuery.data?.coupon ?? null;
-  const referralLocked = referralCoupon?.locked === true;
-  const isLockedReferralApplied =
-    referralLocked && !!coupon && coupon.code === referralCoupon?.code;
-
-  // A locked coupon fills in whenever no other code is applied, so the page
-  // never shows a price different from the one checkout will charge. An
-  // unlocked one is applied once; clearing or replacing it sticks.
-  const prefilledCode = useRef<string | null>(null);
-  useEffect(() => {
-    if (!referralCoupon) return;
-    if (referralLocked) {
-      if (coupon) return;
-    } else {
-      if (prefilledCode.current === referralCoupon.code) return;
-      prefilledCode.current = referralCoupon.code;
-      if (coupon) return;
-    }
-    setCouponOpen(true);
-    setCouponInput(referralCoupon.code);
-    setCoupon({
-      code: referralCoupon.code,
-      discount_percent: referralCoupon.discount_percent,
-    });
-    setCouponError('');
-  }, [referralCoupon, referralLocked, coupon]);
-
-  // Re-apply a coupon handed back through ?coupon= after sign-in.
-  const restoredCoupon = useRef(false);
-  useEffect(() => {
-    if (!affiliatesEnabled || restoredCoupon.current) return;
-    restoredCoupon.current = true;
-    const code = new URLSearchParams(window.location.search).get('coupon');
-    if (!code) return;
-    setCouponOpen(true);
-    setCouponInput(code.toUpperCase());
-    validateCoupon.mutate(code);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [affiliatesEnabled]);
-
-  function clearCoupon() {
-    setCoupon(null);
-    setCouponInput('');
-    setCouponError('');
-  }
-
-  const activeCoupon = affiliatesEnabled ? coupon : null;
-  // The inviter's coupon is applied by checkout itself; send only a code the
-  // buyer chose, so an unrelated provider error can't come from it.
-  const couponCodeToSend =
-    activeCoupon && !isLockedReferralApplied ? activeCoupon.code : undefined;
 
   const enabledProviders = useMemo<PaymentProvider[]>(
     () => ALL_PROVIDERS.filter((p) => configs[`${p}_enabled`] === 'true'),
@@ -343,28 +225,6 @@ export function Pricing({ title }: { title?: string } = {}) {
     },
   ];
 
-  const displayGroups: PricingGroup[] = activeCoupon
-    ? groups.map((group) => ({
-        ...group,
-        plans: group.plans.map((plan) => {
-          // Coupons apply to one-time purchases only (see checkout).
-          const cents =
-            plan.priceInCents && !plan.plan
-              ? discountedCents(
-                  plan.priceInCents,
-                  activeCoupon.discount_percent
-                )
-              : null;
-          return cents === null
-            ? plan
-            : {
-                ...plan,
-                discountedPrice: formatCents(cents, plan.currency),
-              };
-        }),
-      }))
-    : groups;
-
   const checkoutMutation = useMutation({
     mutationFn: ({
       plan,
@@ -385,7 +245,6 @@ export function Pricing({ title }: { title?: string } = {}) {
         credits: plan.credits,
         credits_valid_days: plan.creditsValidDays,
         payment_provider: provider,
-        coupon_code: plan.plan ? undefined : couponCodeToSend,
         // Land on the order list so the user sees the payment they just made.
         redirect: '/settings/payments',
         locale: getLocale(),
@@ -411,10 +270,7 @@ export function Pricing({ title }: { title?: string } = {}) {
 
   async function handleCheckout(plan: PricingPlan) {
     if (!session?.user) {
-      // Come back with the chosen coupon re-applied.
-      const back = new URL(currentPathWithQuery('/pricing'), 'http://local');
-      if (couponCodeToSend) back.searchParams.set('coupon', couponCodeToSend);
-      const callbackUrl = encodeURIComponent(back.pathname + back.search);
+      const callbackUrl = encodeURIComponent(currentPathWithQuery('/pricing'));
       router.push(`/sign-in?callbackUrl=${callbackUrl}`);
       return;
     }
@@ -452,109 +308,7 @@ export function Pricing({ title }: { title?: string } = {}) {
             {m['landing.pricing.description']()}
           </p>
         </div>
-        {affiliatesEnabled && (
-          <div className="mb-10 flex flex-col items-center gap-2 text-sm">
-            {(couponOpen && !coupon) || replacingCoupon ? (
-              <div className="w-full max-w-xs space-y-2">
-                <form
-                  className="flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const code = couponInput.trim();
-                    if (code) validateCoupon.mutate(code);
-                  }}
-                >
-                  <Input
-                    value={couponInput}
-                    onChange={(e) => {
-                      setCouponInput(e.target.value.toUpperCase());
-                      setCouponError('');
-                    }}
-                    placeholder={m['landing.pricing.coupon_placeholder']()}
-                    aria-label={m['landing.pricing.coupon_placeholder']()}
-                    className="h-9 uppercase"
-                    autoFocus
-                  />
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    className="h-9 shrink-0"
-                    disabled={validateCoupon.isPending || !couponInput.trim()}
-                  >
-                    {validateCoupon.isPending
-                      ? m['landing.pricing.coupon_applying']()
-                      : m['landing.pricing.coupon_apply']()}
-                  </Button>
-                </form>
-                {couponError && (
-                  <p className="text-destructive text-xs">{couponError}</p>
-                )}
-                {replacingCoupon && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReplacingCoupon(false);
-                      setCouponError('');
-                    }}
-                    className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
-                  >
-                    {m['landing.pricing.coupon_replace_cancel']()}
-                  </button>
-                )}
-              </div>
-            ) : null}
-
-            {coupon && !replacingCoupon && (
-              <div className="text-primary flex items-center gap-1.5">
-                <TicketPercent className="size-4" />
-                <span>
-                  {m['landing.pricing.coupon_applied']({
-                    code: coupon.code,
-                    percent: coupon.discount_percent,
-                  })}
-                </span>
-                {isLockedReferralApplied ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReplacingCoupon(true);
-                      setCouponInput('');
-                      setCouponError('');
-                    }}
-                    className="text-muted-foreground hover:text-foreground ml-1 underline-offset-2 hover:underline"
-                  >
-                    {m['landing.pricing.coupon_replace']()}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={clearCoupon}
-                    className="text-muted-foreground hover:text-foreground"
-                    aria-label={m['landing.pricing.coupon_remove']()}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-            {coupon && !replacingCoupon && (
-              <p className="text-muted-foreground text-xs">
-                {m['landing.pricing.coupon_scope_note']()}
-              </p>
-            )}
-
-            {!couponOpen && !coupon && (
-              <button
-                type="button"
-                onClick={() => setCouponOpen(true)}
-                className="text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
-              >
-                {m['landing.pricing.coupon_toggle']()}
-              </button>
-            )}
-          </div>
-        )}
-        <PricingTable groups={displayGroups} onCheckout={handleCheckout} />
+        <PricingTable groups={groups} onCheckout={handleCheckout} />
       </div>
 
       <PaymentProviderModal
@@ -570,7 +324,7 @@ export function Pricing({ title }: { title?: string } = {}) {
         loadingProvider={loadingProvider}
         onSelect={handleProviderSelect}
         planName={pendingPlan?.name}
-        price={pendingPlan?.discountedPrice ?? pendingPlan?.price}
+        price={pendingPlan?.price}
       />
     </section>
   );

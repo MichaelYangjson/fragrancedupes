@@ -81,7 +81,7 @@ src/
 │   ├── notify/service.ts        # Bot notifications (paid orders) + client-safe templates.ts
 │   ├── guest-posts/service.ts   # Paid guest posts: pay → review → publish (refund on reject)
 │   ├── events/service.ts        # Product events (recordEvent) shown in the admin user timeline
-│   └── affiliates/service.ts    # Referral program: invite links, coupons, commissions, payouts
+│   └── affiliates/service.ts    # Referral program: invite links, commissions, payouts
 │
 ├── config/
 │   ├── index.ts                 # All env vars (app, db, auth, stripe, resend, storage, ai, locale)
@@ -150,7 +150,7 @@ API routes are thin server-route wrappers — they check auth, parse params, cal
 - `ai-tasks/service.ts` calls `credits/` for consumption/revocation. This is the second.
 - `payment/service.ts` also calls `notify/` to push a bot message (Telegram/Feishu/WeCom, configured in the admin Notify tab) after a paid order commits. Channel senders live in `@/core/notify`.
 - `payment/service.ts` calls `guest-posts/` (`planGuestPostFulfillment`, `planGuestPostRefund`) so a paid guest post order publishes its article, and a refund takes it down, in the same atomic write. This is the third.
-- `payment/service.ts` calls `affiliates/` (`planAffiliateReward`, `planAffiliateRewardRevoke`, `findActiveRewardByOrderNo`) so a referred payment (checkout or renewal) rewards its affiliate, and a refund revokes it, in the same atomic write. This is the fourth.
+- `payment/service.ts` calls `affiliates/` (`planAffiliateReward`, `planAffiliateRewardRevoke`) so a referred first payment rewards its affiliate, and a refund revokes it, in the same atomic write. This is the fourth.
 - All other modules are fully independent.
 
 ## Key Patterns
@@ -467,8 +467,8 @@ live in `src/config/pricing.ts` (like the main plans): edit the
 
 Off until its master switch (`affiliates_enabled`, top of Settings → Users →
 Affiliates, also on the Program settings tab of `/admin/affiliates`) is on;
-while off, `planAffiliateReward()` grants nothing, sign-up records no invite
-and checkout takes no coupon (refunds still revoke). Users apply at
+while off, `planAffiliateReward()` grants nothing and sign-up records no
+invite (refunds still revoke). Users apply at
 `/settings/affiliates`; an admin approves at `/admin/affiliates` (or turn on
 auto approve). Public page: `/affiliates`.
 
@@ -477,8 +477,11 @@ auto approve). Public page: `/affiliates`.
   `affiliate_reward_percent`, default 20, at most 50; an admin may give one
   affiliate their own % under the same cap). Renewals and later payments
   earn nothing. Rewarding invites with credits is a separate feature.
-- A paid order belongs to the owner of the coupon it used, else to the
-  buyer's inviter. The reward is planned by `planAffiliateReward()` and
+- No buyer discounts or affiliate coupon codes: a paid order belongs to the
+  buyer's inviter (recorded at sign-up). Its commission is a % of what was
+  charged, so a provider-side coupon (e.g. a Stripe promotion code) simply
+  lowers it. If buyer discounts come back, use the payment provider's own
+  codes rather than changing prices in-house. The reward is planned by `planAffiliateReward()` and
   written inside the order's atomic write, keyed `aff_<orderNo>` (one per
   order). A refund revokes it.
 - Invite links are `?<param>=<code>` on any page (param is the admin
@@ -486,17 +489,8 @@ auto approve). Public page: `/affiliates`.
   `/i/<code>`. `src/server.ts` keeps the code in a cookie (`ivt`) only when
   it is an approved affiliate's (so `?ref=producthunt` never replaces a real
   invite), and the sign-up hook records `affiliate_invite`. An affiliate's
-  own invite and coupon codes may not contain the admin's reserved words
+  own invite codes may not contain the admin's reserved words
   (`affiliate_reserved_codes`, e.g. brand names).
-- A coupon shares the commission: `affiliate_coupon.discount_percent` is
-  the share (0–100%) of the owner's commission the buyer gets off
-  (`couponDiscountFor`). The commission is then on the price before the
-  discount, minus the discount: 20% with a 30% share on $1000 → $60 off,
-  $140 earned. Applied at checkout (`resolveCheckoutDiscount` in
-  `src/server/affiliates.ts`), recorded on the order, and only on a
-  first, one-time purchase: never on a subscription (its discount would
-  carry into renewals that earn nothing) or on Creem (it charges its own
-  fixed price).
 - Cash rewards wait `holdDays` (setting `affiliate_hold_days`, default 30)
   before they count toward the withdrawable balance: each reward stores
   `available_at` when it is earned (null = right away), so a later change

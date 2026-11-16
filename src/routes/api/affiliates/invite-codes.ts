@@ -1,47 +1,35 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { affiliateRouteUser } from '@/server/affiliates';
 
-import { getAffiliateCommissionPercent } from '@/config/affiliates';
 import {
   createInviteCode,
   deleteInviteCode,
   findAffiliateUserByUserId,
   getRewardRule,
   isAffiliateApproved,
-  listAffiliateCoupons,
   listInviteCodes,
   setDefaultInviteCode,
   updateInviteCode,
 } from '@/modules/affiliates/service';
 import { respData, respErr } from '@/lib/resp';
 
-/** The affiliate's invite links plus their coupons (for the binding picker). */
+/** The affiliate's invite links. */
 async function GET({ request }: { request: Request }) {
   const gate = await affiliateRouteUser(request);
   if ('response' in gate) return gate.response;
   const userId = gate.user.id;
   try {
-    const [affiliate, inviteCodes, coupons, rule] = await Promise.all([
+    const [affiliate, inviteCodes, rule] = await Promise.all([
       findAffiliateUserByUserId(userId),
       listInviteCodes({ userId }),
-      listAffiliateCoupons({ userId }),
       getRewardRule(),
     ]);
     return respData({
       inviteParam: rule.inviteParam,
-      commissionPercent: affiliate
-        ? getAffiliateCommissionPercent(affiliate, rule)
-        : 0,
       affiliate: affiliate
         ? { approved: isAffiliateApproved(affiliate) }
         : null,
       inviteCodes,
-      coupons: coupons.map((coupon) => ({
-        id: coupon.id,
-        code: coupon.code,
-        discountPercent: coupon.discountPercent,
-        isDefault: coupon.isDefault,
-      })),
     });
   } catch (error) {
     console.error('list invite codes failed', error);
@@ -57,8 +45,6 @@ async function POST({ request }: { request: Request }) {
     const result = await createInviteCode({
       userId: gate.user.id,
       inviteCode: String(body.inviteCode || ''),
-      couponMode: body.couponMode ? String(body.couponMode) : undefined,
-      couponId: body.couponId ? String(body.couponId) : null,
     });
     if (!result.ok) return respErr(result.error || 'save_failed');
     return respData({ ok: true });
@@ -68,7 +54,7 @@ async function POST({ request }: { request: Request }) {
   }
 }
 
-/** Edit a link's code or coupon binding, or `setDefault: true`. */
+/** Edit a link's code, or `setDefault: true`. */
 async function PUT({ request }: { request: Request }) {
   const gate = await affiliateRouteUser(request, { rateLimitMs: 500 });
   if ('response' in gate) return gate.response;
@@ -83,14 +69,6 @@ async function PUT({ request }: { request: Request }) {
           id,
           inviteCode:
             body.inviteCode === undefined ? undefined : String(body.inviteCode),
-          couponMode:
-            body.couponMode === undefined ? undefined : String(body.couponMode),
-          couponId:
-            body.couponId === undefined
-              ? undefined
-              : body.couponId
-                ? String(body.couponId)
-                : null,
         });
     if (!result.ok) return respErr(result.error || 'save_failed');
     return respData({ ok: true });

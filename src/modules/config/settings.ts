@@ -104,7 +104,7 @@ export function getSettingGroups(): SettingGroup[] {
     {
       name: 'affiliates',
       title: 'Affiliates',
-      description: 'Referral program: invite links, coupons, commissions',
+      description: 'Referral program: invite links, commissions, payouts',
       tab: 'user',
     },
 

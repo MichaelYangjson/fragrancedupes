@@ -14,8 +14,8 @@ export const USER_FEATURES = {
   tickets_enabled: true,
   /**
    * Affiliate program master switch, set at Settings → Users → Affiliates
-   * (or the Program settings tab of /admin/affiliates): invite links, coupon
-   * codes, rewards and payouts (/settings/affiliates, /affiliates). Off
+   * (or the Program settings tab of /admin/affiliates): invite links,
+   * rewards and payouts (/settings/affiliates, /affiliates). Off
    * until the project runs one; while off, payments earn no rewards.
    */
   affiliates_enabled: false,

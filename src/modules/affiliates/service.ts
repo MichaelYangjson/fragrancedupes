@@ -25,7 +25,6 @@ import { getUsdRates, type UsdRates } from '@/core/exchange/usd-rates';
 import {
   AFFILIATE_INVITE_CODE_PATTERN,
   AFFILIATE_MAX_COMMISSION_PERCENT,
-  couponDiscountFor,
   getAffiliateCommissionPercent,
   getAffiliateRewardRule,
   isReservedInviteCode,
@@ -36,7 +35,6 @@ import {
   type AffiliateRewardRule,
 } from '@/config/affiliates';
 import {
-  affiliateCoupon,
   affiliateInvite,
   affiliateInviteCode,
   affiliateReward,
@@ -44,7 +42,6 @@ import {
   affiliateWithdraw,
   order,
   user,
-  type AffiliateCoupon,
   type AffiliateInviteCode,
   type AffiliateUser,
   type NewAffiliateInviteCode,
@@ -66,8 +63,6 @@ export const AFFILIATE_WITHDRAW_STATUSES = [
   'success',
   'rejected',
 ] as const;
-export const INVITE_CODE_COUPON_MODES = ['default', 'coupon', 'none'] as const;
-export type InviteCodeCouponMode = (typeof INVITE_CODE_COUPON_MODES)[number];
 
 type Result = { ok: boolean; error?: string };
 
@@ -140,12 +135,8 @@ async function getApprovedAffiliate(userId: string) {
 
 // ─── Invite codes (referral links) ────────────────────────────────────────────
 //
-// An affiliate can publish several invite codes (one per channel). Each one
-// decides what its visitors are offered via `couponMode`:
-//   'default' → whichever coupon is currently the affiliate's default
-//   'coupon'  → the pinned `couponId`
-//   'none'    → no discount and no commission; the link only records the
-//               referral
+// An affiliate can publish several invite codes (one per channel); every
+// one records sign-ups as theirs.
 
 async function validateInviteCodeInput(input: string): Promise<{
   code?: string;
@@ -203,8 +194,6 @@ export async function ensureDefaultInviteCode(userId: string): Promise<void> {
           userId,
           code: getNonceStr(8).toLowerCase(),
           isDefault: true,
-          couponMode: 'default',
-          couponId: null,
         });
       return;
     } catch {
@@ -270,54 +259,18 @@ export async function setDefaultInviteCode({
   return { ok: true };
 }
 
-/** Validate a requested coupon binding against the affiliate's own coupons. */
-async function resolveCouponBinding({
-  userId,
-  couponMode,
-  couponId,
-}: {
-  userId: string;
-  couponMode?: string;
-  couponId?: string | null;
-}): Promise<{
-  couponMode?: InviteCodeCouponMode;
-  couponId?: string | null;
-  error?: string;
-}> {
-  const mode = (couponMode || 'default') as InviteCodeCouponMode;
-  if (!INVITE_CODE_COUPON_MODES.includes(mode))
-    return { error: 'invalid_mode' };
-  if (mode !== 'coupon') return { couponMode: mode, couponId: null };
-
-  const id = (couponId || '').trim();
-  if (!id) return { error: 'coupon_required' };
-  const [coupon] = await db()
-    .select({ id: affiliateCoupon.id })
-    .from(affiliateCoupon)
-    .where(and(eq(affiliateCoupon.id, id), eq(affiliateCoupon.userId, userId)))
-    .limit(1);
-  if (!coupon) return { error: 'coupon_not_found' };
-  return { couponMode: mode, couponId: id };
-}
-
 export async function createInviteCode({
   userId,
   inviteCode,
-  couponMode,
-  couponId,
 }: {
   userId: string;
   inviteCode: string;
-  couponMode?: string;
-  couponId?: string | null;
 }): Promise<Result> {
   const owner = await getApprovedAffiliate(userId);
   if ('error' in owner) return { ok: false, error: owner.error };
 
   const validated = await validateInviteCodeInput(inviteCode);
   if (!validated.code) return { ok: false, error: validated.error };
-  const binding = await resolveCouponBinding({ userId, couponMode, couponId });
-  if (binding.error) return { ok: false, error: binding.error };
 
   if (await findInviteCodeRow(validated.code))
     return { ok: false, error: 'code_taken' };
@@ -337,8 +290,6 @@ export async function createInviteCode({
         code: validated.code,
         // The affiliate's first code becomes their main link.
         isDefault: Number(count_?.total ?? 0) === 0,
-        couponMode: binding.couponMode,
-        couponId: binding.couponId ?? null,
       });
   } catch (error) {
     if (await findInviteCodeRow(validated.code))
@@ -352,14 +303,10 @@ export async function updateInviteCode({
   userId,
   id,
   inviteCode,
-  couponMode,
-  couponId,
 }: {
   userId: string;
   id: string;
   inviteCode?: string;
-  couponMode?: string;
-  couponId?: string | null;
 }): Promise<Result> {
   const owner = await getApprovedAffiliate(userId);
   if ('error' in owner) return { ok: false, error: owner.error };
@@ -383,16 +330,6 @@ export async function updateInviteCode({
     if (await findInviteCodeRow(validated.code))
       return { ok: false, error: 'code_taken' };
     patch.code = validated.code;
-  }
-  if (couponMode !== undefined || couponId !== undefined) {
-    const binding = await resolveCouponBinding({
-      userId,
-      couponMode: couponMode ?? current.couponMode,
-      couponId: couponId === undefined ? current.couponId : couponId,
-    });
-    if (binding.error) return { ok: false, error: binding.error };
-    patch.couponMode = binding.couponMode;
-    patch.couponId = binding.couponId ?? null;
   }
   if (!Object.keys(patch).length) return { ok: true };
 
@@ -458,413 +395,11 @@ export async function deleteInviteCode({
   return { ok: true };
 }
 
-// ─── Coupons (discount codes) ─────────────────────────────────────────────────
-//
-// A coupon is the buyer's discount (1% up to the admin's max). It doesn't
-// change what the affiliate earns: the reward rule does (see
-// src/config/affiliates.ts).
+// ─── Reward rule ─────────────────────────────────────────────────────────────
 
 /** The admin's reward settings (Settings → Users → Affiliates). */
 export async function getRewardRule(): Promise<AffiliateRewardRule> {
   return getAffiliateRewardRule(await getAllConfigs());
-}
-
-export async function findAffiliateCouponByCode(couponCode: string) {
-  const code = couponCode.trim().toUpperCase();
-  if (!code) return undefined;
-  const [row] = await db()
-    .select()
-    .from(affiliateCoupon)
-    .where(eq(affiliateCoupon.code, code))
-    .limit(1);
-  return row;
-}
-
-async function validateCouponSettings({
-  couponCode,
-  discountPercent,
-}: {
-  couponCode: string;
-  discountPercent: number;
-}): Promise<{ code?: string; discount?: number; error?: string }> {
-  const code = couponCode.trim().toUpperCase();
-  if (!/^[A-Z0-9_-]{4,32}$/.test(code)) return { error: 'invalid_code' };
-
-  // The share of the affiliate's commission given to the buyer.
-  const discount = Math.floor(discountPercent);
-  if (!Number.isFinite(discount) || discount < 0 || discount > 100)
-    return { error: 'invalid_discount' };
-  return { code, discount };
-}
-
-export async function listAffiliateCoupons({
-  userId,
-}: {
-  userId: string;
-}): Promise<AffiliateCoupon[]> {
-  return (await db()
-    .select()
-    .from(affiliateCoupon)
-    .where(eq(affiliateCoupon.userId, userId))
-    .orderBy(
-      desc(affiliateCoupon.isDefault),
-      desc(affiliateCoupon.createdAt)
-    )) as AffiliateCoupon[];
-}
-
-export async function createCoupon({
-  userId,
-  couponCode,
-  discountPercent,
-}: {
-  userId: string;
-  couponCode: string;
-  discountPercent: number;
-}): Promise<Result> {
-  const result = await getApprovedAffiliate(userId);
-  if ('error' in result) return { ok: false, error: result.error };
-  const settings = await validateCouponSettings({
-    couponCode,
-    discountPercent,
-  });
-  if (!settings.code || settings.discount === undefined)
-    return { ok: false, error: settings.error || 'invalid_coupon' };
-  if (await hasReservedWord(settings.code))
-    return { ok: false, error: 'reserved_code' };
-
-  if (await findAffiliateCouponByCode(settings.code))
-    return { ok: false, error: 'code_taken' };
-
-  const [count_] = await db()
-    .select({ total: count() })
-    .from(affiliateCoupon)
-    .where(eq(affiliateCoupon.userId, userId));
-  const total = Number(count_?.total ?? 0);
-  if (total >= 50) return { ok: false, error: 'too_many' };
-
-  try {
-    await db()
-      .insert(affiliateCoupon)
-      .values({
-        id: getUuid(),
-        userId,
-        code: settings.code,
-        discountPercent: settings.discount,
-        // The first code applies automatically to invited buyers. Further
-        // codes are manual-only until marked default.
-        isDefault: total === 0,
-      });
-  } catch (error) {
-    if (await findAffiliateCouponByCode(settings.code))
-      return { ok: false, error: 'code_taken' };
-    throw error;
-  }
-  return { ok: true };
-}
-
-export async function updateCoupon({
-  userId,
-  couponId,
-  couponCode,
-  discountPercent,
-}: {
-  userId: string;
-  couponId: string;
-  couponCode: string;
-  discountPercent: number;
-}): Promise<Result> {
-  const result = await getApprovedAffiliate(userId);
-  if ('error' in result) return { ok: false, error: result.error };
-  const settings = await validateCouponSettings({
-    couponCode,
-    discountPercent,
-  });
-  if (!settings.code || settings.discount === undefined)
-    return { ok: false, error: settings.error || 'invalid_coupon' };
-
-  const [current] = await db()
-    .select({ id: affiliateCoupon.id, code: affiliateCoupon.code })
-    .from(affiliateCoupon)
-    .where(
-      and(eq(affiliateCoupon.id, couponId), eq(affiliateCoupon.userId, userId))
-    )
-    .limit(1);
-  if (!current) return { ok: false, error: 'not_found' };
-  // Only a new code is checked: changing an existing one's discount is fine.
-  if (settings.code !== current.code && (await hasReservedWord(settings.code)))
-    return { ok: false, error: 'reserved_code' };
-
-  const sameCode = await findAffiliateCouponByCode(settings.code);
-  if (sameCode && sameCode.id !== couponId)
-    return { ok: false, error: 'code_taken' };
-
-  try {
-    await db()
-      .update(affiliateCoupon)
-      .set({ code: settings.code, discountPercent: settings.discount })
-      .where(eq(affiliateCoupon.id, couponId));
-  } catch (error) {
-    const taken = await findAffiliateCouponByCode(settings.code);
-    if (taken && taken.id !== couponId)
-      return { ok: false, error: 'code_taken' };
-    throw error;
-  }
-  return { ok: true };
-}
-
-export async function deleteCoupon({
-  userId,
-  couponId,
-}: {
-  userId: string;
-  couponId: string;
-}): Promise<Result> {
-  const result = await getApprovedAffiliate(userId);
-  if ('error' in result) return { ok: false, error: result.error };
-
-  const [current] = await db()
-    .select()
-    .from(affiliateCoupon)
-    .where(
-      and(eq(affiliateCoupon.id, couponId), eq(affiliateCoupon.userId, userId))
-    )
-    .limit(1);
-  if (!current) return { ok: false, error: 'not_found' };
-
-  const [next] = current.isDefault
-    ? await db()
-        .select({ id: affiliateCoupon.id })
-        .from(affiliateCoupon)
-        .where(
-          and(
-            eq(affiliateCoupon.userId, userId),
-            ne(affiliateCoupon.id, couponId)
-          )
-        )
-        .orderBy(desc(affiliateCoupon.createdAt))
-        .limit(1)
-    : [];
-  // Links pinned to this coupon fall back to the default (coupon_id → null
-  // by the foreign key; resolveInviteCodeCoupon handles the gap).
-  await atomic((q) => [
-    q
-      .update(affiliateInviteCode)
-      .set({ couponMode: 'default', couponId: null })
-      .where(eq(affiliateInviteCode.couponId, couponId)),
-    q.delete(affiliateCoupon).where(eq(affiliateCoupon.id, couponId)),
-    next &&
-      q
-        .update(affiliateCoupon)
-        .set({ isDefault: true })
-        .where(eq(affiliateCoupon.id, next.id)),
-  ]);
-  return { ok: true };
-}
-
-export async function setDefaultCoupon({
-  userId,
-  couponId,
-}: {
-  userId: string;
-  couponId: string;
-}): Promise<Result> {
-  const result = await getApprovedAffiliate(userId);
-  if ('error' in result) return { ok: false, error: result.error };
-
-  const [current] = await db()
-    .select({ id: affiliateCoupon.id })
-    .from(affiliateCoupon)
-    .where(
-      and(eq(affiliateCoupon.id, couponId), eq(affiliateCoupon.userId, userId))
-    )
-    .limit(1);
-  if (!current) return { ok: false, error: 'not_found' };
-
-  await atomic((q) => [
-    q
-      .update(affiliateCoupon)
-      .set({ isDefault: false })
-      .where(eq(affiliateCoupon.userId, userId)),
-    q
-      .update(affiliateCoupon)
-      .set({ isDefault: true })
-      .where(eq(affiliateCoupon.id, couponId)),
-  ]);
-  return { ok: true };
-}
-
-export interface CouponValidation {
-  ok: boolean;
-  error?: string;
-  /** Buyer discount, % of the price (commission % × share; may be fractional). */
-  discountPercent: number;
-  /** The owner's commission %, and the share of it the coupon gives away. */
-  commissionPercent: number;
-  sharePercent: number;
-  /** Code owner (the affiliate earning the commission). */
-  ownerUserId: string | null;
-  couponCode: string;
-}
-
-const invalidCoupon = (error: string): CouponValidation => ({
-  ok: false,
-  error,
-  discountPercent: 0,
-  commissionPercent: 0,
-  sharePercent: 0,
-  ownerUserId: null,
-  couponCode: '',
-});
-
-/** Validate a coupon code for a buyer. */
-export async function validateCouponForPurchase({
-  couponCode,
-  buyerUserId,
-}: {
-  couponCode: string;
-  buyerUserId?: string;
-}): Promise<CouponValidation> {
-  const coupon = await findAffiliateCouponByCode(couponCode);
-  if (!coupon) return invalidCoupon('not_found');
-  const owner = await findAffiliateUserByUserId(coupon.userId);
-  if (!owner || !isAffiliateApproved(owner)) return invalidCoupon('not_found');
-  if (buyerUserId && owner.userId === buyerUserId)
-    return invalidCoupon('own_code');
-  // Only a first payment earns a commission, so only it can share one.
-  if (buyerUserId && (await priorPaymentCount(buyerUserId)) > 0)
-    return invalidCoupon('first_payment_only');
-
-  const commissionPercent = getAffiliateCommissionPercent(
-    owner,
-    await getRewardRule()
-  );
-  const sharePercent = Math.min(Math.max(coupon.discountPercent || 0, 0), 100);
-  const discountPercent = (commissionPercent * sharePercent) / 100;
-  if (discountPercent <= 0) return invalidCoupon('not_found');
-
-  return {
-    ok: true,
-    discountPercent,
-    commissionPercent,
-    sharePercent,
-    ownerUserId: owner.userId,
-    couponCode: coupon.code,
-  };
-}
-
-/**
- * The coupon a buyer who arrived through an invite link gets. A link bound
- * to a coupon grants that one, a tracking-only link ('none') grants nothing,
- * and everything else (including a link whose pinned coupon was deleted, or
- * a deleted link) falls back to the affiliate's default coupon.
- */
-async function resolveInviteCodeCoupon({
-  inviteCode,
-  ownerUserId,
-  buyerUserId,
-}: {
-  inviteCode: string;
-  /** Known owner (from a recorded referral); looked up from the code if absent. */
-  ownerUserId?: string;
-  buyerUserId?: string;
-}): Promise<CouponValidation | null> {
-  const row = await findInviteCodeRow(inviteCode);
-
-  let ownerId = ownerUserId;
-  if (!ownerId) {
-    if (!row) return null;
-    const affiliate = await findAffiliateUserByUserId(row.userId);
-    if (!affiliate || !isAffiliateApproved(affiliate)) return null;
-    ownerId = affiliate.userId;
-  }
-  if (!ownerId) return null;
-  const owner: string = ownerId;
-
-  // A code owned by somebody else can't speak for this affiliate's offer.
-  const binding = row && row.userId === owner ? row : undefined;
-  if (binding?.couponMode === 'none') return null;
-
-  let couponCode = '';
-  if (binding?.couponMode === 'coupon' && binding.couponId) {
-    const [coupon] = await db()
-      .select({ code: affiliateCoupon.code })
-      .from(affiliateCoupon)
-      .where(
-        and(
-          eq(affiliateCoupon.id, binding.couponId),
-          eq(affiliateCoupon.userId, owner)
-        )
-      )
-      .limit(1);
-    couponCode = coupon?.code || '';
-  }
-  if (!couponCode) {
-    const [coupon] = await db()
-      .select({ code: affiliateCoupon.code })
-      .from(affiliateCoupon)
-      .where(
-        and(
-          eq(affiliateCoupon.userId, owner),
-          eq(affiliateCoupon.isDefault, true)
-        )
-      )
-      .limit(1);
-    couponCode = coupon?.code || '';
-  }
-  if (!couponCode) return null;
-
-  const validation = await validateCouponForPurchase({
-    couponCode,
-    buyerUserId,
-  });
-  return validation.ok ? validation : null;
-}
-
-/**
- * The coupon of the affiliate who invited this buyer, honouring the link they
- * signed up through. `null` means "no referral coupon", not an error.
- */
-export async function getReferralCouponForPurchase({
-  buyerUserId,
-}: {
-  buyerUserId: string;
-}): Promise<CouponValidation | null> {
-  const [invite] = await db()
-    .select({
-      inviterUserId: affiliateInvite.userId,
-      inviteCode: affiliateInvite.inviteCode,
-    })
-    .from(affiliateInvite)
-    .where(
-      and(
-        eq(affiliateInvite.inviteUserId, buyerUserId),
-        eq(affiliateInvite.status, 'active')
-      )
-    )
-    .limit(1);
-  if (!invite?.inviterUserId) return null;
-  return resolveInviteCodeCoupon({
-    inviteCode: invite.inviteCode || '',
-    ownerUserId: invite.inviterUserId,
-    buyerUserId,
-  });
-}
-
-/**
- * Same resolution for a visitor who has an invite link cookie but no recorded
- * relationship (signed out, or an account older than the click), so the
- * pricing page can show the referred price. The recorded relationship stays
- * authoritative: callers try getReferralCouponForPurchase first.
- */
-export async function getInviteLinkCouponForPurchase({
-  inviteCode,
-  buyerUserId,
-}: {
-  inviteCode: string;
-  buyerUserId?: string;
-}): Promise<CouponValidation | null> {
-  if (!AFFILIATE_INVITE_CODE_PATTERN.test(inviteCode.trim())) return null;
-  return resolveInviteCodeCoupon({ inviteCode, buyerUserId });
 }
 
 // ─── Invites ──────────────────────────────────────────────────────────────────
@@ -1280,29 +815,15 @@ type PaidOrderLike = {
   orderNo: string;
   amount: number;
   currency: string;
-  discountCode?: string | null;
-  /** The coupon discount taken off at checkout (minor units). */
-  discountAmount?: number | null;
 };
 
 /** Steps for the order-paid atomic write (the reward row). */
 export type PlannedAffiliateReward = (q: any) => any[];
 
-/** The approved affiliate a paid order belongs to, if any. */
+/** The approved affiliate who invited the buyer of a paid order, if any. */
 async function attributeOrder(
   paidOrder: PaidOrderLike
-): Promise<{ owner: AffiliateUser; viaCoupon: boolean } | null> {
-  // 1. The coupon used.
-  const code = paidOrder.discountCode || '';
-  if (code) {
-    const coupon = await findAffiliateCouponByCode(code);
-    if (coupon) {
-      const owner = await findAffiliateUserByUserId(coupon.userId);
-      if (isAffiliateApproved(owner) && owner!.userId !== paidOrder.userId)
-        return { owner: owner!, viaCoupon: true };
-    }
-  }
-  // 2. Whoever invited the buyer.
+): Promise<AffiliateUser | null> {
   const [invite] = await db()
     .select({ userId: affiliateInvite.userId })
     .from(affiliateInvite)
@@ -1316,7 +837,7 @@ async function attributeOrder(
   if (!invite) return null;
   const inviter = await findAffiliateUserByUserId(invite.userId);
   return isAffiliateApproved(inviter) && inviter!.userId !== paidOrder.userId
-    ? { owner: inviter!, viaCoupon: false }
+    ? inviter!
     : null;
 }
 
@@ -1340,9 +861,8 @@ async function priorPaymentCount(userId: string, orderNo?: string) {
  * (affiliate accounting must not block a payment).
  *
  * Only the buyer's first payment earns (refunded ones count, so
- * refund-and-rebuy can't reset it). `paidOrder.amount` is what was charged;
- * with the affiliate's own coupon the commission is on the price before the
- * discount, minus that discount (the share the affiliate gave away).
+ * refund-and-rebuy can't reset it). The commission is a percent of
+ * `paidOrder.amount`.
  */
 export async function planAffiliateReward(
   paidOrder: PaidOrderLike,
@@ -1358,24 +878,20 @@ export async function planAffiliateReward(
     const configs = await getAllConfigs();
     if (!isUserFeatureOn(configs, 'affiliates_enabled')) return null;
 
-    const attributed = await attributeOrder(paidOrder);
-    if (!attributed) return null;
+    const owner = await attributeOrder(paidOrder);
+    if (!owner) return null;
     if ((await priorPaymentCount(userId, orderNo)) > 0) return null;
 
     const r = rule ?? getAffiliateRewardRule(configs);
-    const rewardPercent = getAffiliateCommissionPercent(attributed.owner, r);
-    const discount = attributed.viaCoupon
-      ? Math.max(paidOrder.discountAmount || 0, 0)
-      : 0;
-    const rewardAmount =
-      percentOf(charged + discount, rewardPercent) - discount;
+    const rewardPercent = getAffiliateCommissionPercent(owner, r);
+    const rewardAmount = percentOf(charged, rewardPercent);
     if (rewardAmount <= 0) return null;
 
     const reward: NewAffiliateReward = {
       id: getUuid(),
       // One reward per order, enforced by the unique key.
       transactionNo: `aff_${orderNo}`,
-      userId: attributed.owner.userId,
+      userId: owner.userId,
       orderNo,
       rewardType: 'cash',
       rewardPercent,
@@ -1559,7 +1075,7 @@ export async function listAffiliateUsersAdmin({
     keyword
       ? or(
           keyword,
-          // Invite links and coupon codes live in their own tables.
+          // Invite links live in their own table.
           exists(
             db()
               .select({ one: sql`1` })
@@ -1568,17 +1084,6 @@ export async function listAffiliateUsersAdmin({
                 and(
                   eq(affiliateInviteCode.userId, affiliateUser.userId),
                   codeMatch(affiliateInviteCode.code)
-                )
-              )
-          ),
-          exists(
-            db()
-              .select({ one: sql`1` })
-              .from(affiliateCoupon)
-              .where(
-                and(
-                  eq(affiliateCoupon.userId, affiliateUser.userId),
-                  codeMatch(affiliateCoupon.code)
                 )
               )
           )
@@ -1608,39 +1113,23 @@ export async function listAffiliateUsersAdmin({
 
   const rule = await getRewardRule();
   const userIds = rows.map((r: any) => r.a.userId);
-  const [couponsByUser, inviteCodesByUser] = await Promise.all([
-    groupByUser<AffiliateCoupon>(affiliateCoupon, userIds, [
-      desc(affiliateCoupon.isDefault),
-      desc(affiliateCoupon.createdAt),
-    ]),
-    groupByUser<AffiliateInviteCode>(affiliateInviteCode, userIds, [
-      desc(affiliateInviteCode.isDefault),
-      asc(affiliateInviteCode.createdAt),
-    ]),
-  ]);
+  const inviteCodesByUser = await groupByUser<AffiliateInviteCode>(
+    affiliateInviteCode,
+    userIds,
+    [desc(affiliateInviteCode.isDefault), asc(affiliateInviteCode.createdAt)]
+  );
 
   const items = rows.map((r: any) => {
-    const coupons = couponsByUser.get(r.a.userId) ?? [];
     const inviteCodes = inviteCodesByUser.get(r.a.userId) ?? [];
-    const couponCodeById = new Map(coupons.map((c) => [c.id, c.code]));
     return {
       ...r.a,
       userName: r.u?.name ?? null,
       userAvatar: r.u?.image ?? null,
       userEmail: r.a.userEmail || r.u?.email || null,
       effectiveCommissionPercent: getAffiliateCommissionPercent(r.a, rule),
-      coupons: coupons.map((coupon) => ({
-        code: coupon.code,
-        discountPercent: coupon.discountPercent,
-        isDefault: coupon.isDefault,
-      })),
       inviteCodes: inviteCodes.map((row) => ({
         code: row.code,
         isDefault: row.isDefault,
-        couponMode: row.couponMode,
-        couponCode: row.couponId
-          ? (couponCodeById.get(row.couponId) ?? null)
-          : null,
       })),
     };
   });
@@ -1880,8 +1369,8 @@ export async function listRewardsAdmin({
 }
 
 /**
- * Grant a commission by hand for an invitee's first paid order (e.g. they
- * paid without the coupon). One reward per order: the same unique key as the
+ * Grant a commission by hand for an invitee's first paid order (e.g. the
+ * automatic one was missed). One reward per order: the same unique key as the
  * automatic one, so it can never pay twice.
  */
 export async function createRewardForInvite(
@@ -2061,10 +1550,9 @@ export async function updateAffiliateWithdraw(
 
 /** One affiliate's summary for the admin detail dialog. */
 export async function getAffiliateDetailAdmin(userId: string) {
-  const [affiliate, detail, coupons, inviteCodes] = await Promise.all([
+  const [affiliate, detail, inviteCodes] = await Promise.all([
     findAffiliateUserByUserId(userId),
     getRewardDetail({ userId }),
-    listAffiliateCoupons({ userId }),
     listInviteCodes({ userId }),
   ]);
   return {
@@ -2078,7 +1566,6 @@ export async function getAffiliateDetailAdmin(userId: string) {
         }
       : null,
     ...detail,
-    coupons,
     inviteCodes,
   };
 }
@@ -2094,7 +1581,6 @@ type AffiliateStatisticsTotals = {
   paidCount: number;
   paidFromNewInvites: number;
   paidFromOldInvites: number;
-  paidFromCoupons: number;
   invitePaidCount: number;
   paidRate: number;
   rewardAmount: number;
@@ -2273,14 +1759,13 @@ export async function listAffiliateStatisticsAdmin({
     .groupBy(affiliateWithdraw.userId)
     .as('withdraw_stats');
 
-  // Attribute each paid order to one affiliate (its reward, its coupon, or
-  // the payer's inviter), then split payers into new invitees (invited in the
-  // range), older invitees, and coupon-only customers.
+  // Attribute each paid order to one affiliate (its reward, or the payer's
+  // inviter), then split payers into new invitees (invited in the range) and
+  // older invitees.
   const paymentReward = alias(affiliateReward, 'payment_reward');
-  const paymentCoupon = alias(affiliateCoupon, 'payment_coupon');
   const paymentInvite = alias(affiliateInvite, 'payment_invite');
   const payerInvite = alias(affiliateInvite, 'payer_invite');
-  const paymentOwner = sql<string>`coalesce(${paymentReward.userId}, ${paymentCoupon.userId}, ${paymentInvite.userId})`;
+  const paymentOwner = sql<string>`coalesce(${paymentReward.userId}, ${paymentInvite.userId})`;
   const newInvitee = since ? gte(payerInvite.createdAt, since) : sql`1 = 1`;
   const paymentStats = db()
     .select({
@@ -2294,21 +1779,10 @@ export async function listAffiliateStatisticsAdmin({
         sql<number>`count(distinct case when ${payerInvite.id} is not null and not (${newInvitee}) then ${order.userId} end)`.as(
           'payment_old_invites'
         ),
-      coupons:
-        sql<number>`count(distinct case when ${payerInvite.id} is null then ${order.userId} end)`.as(
-          'payment_coupons'
-        ),
     })
     .from(order)
     .leftJoin(paymentReward, eq(paymentReward.orderNo, order.orderNo))
-    .leftJoin(paymentCoupon, eq(paymentCoupon.code, order.discountCode))
-    .leftJoin(
-      paymentInvite,
-      and(
-        sql`coalesce(${order.discountCode}, '') = ''`,
-        eq(paymentInvite.inviteUserId, order.userId)
-      )
-    )
+    .leftJoin(paymentInvite, eq(paymentInvite.inviteUserId, order.userId))
     .leftJoin(
       payerInvite,
       and(
@@ -2333,9 +1807,6 @@ export async function listAffiliateStatisticsAdmin({
       sql<number>`coalesce(${paymentStats.newInvites}, 0)`.mapWith(Number),
     paidFromOldInvites:
       sql<number>`coalesce(${paymentStats.oldInvites}, 0)`.mapWith(Number),
-    paidFromCoupons: sql<number>`coalesce(${paymentStats.coupons}, 0)`.mapWith(
-      Number
-    ),
     invitePaidCount: sql<number>`coalesce(${invites.paidCount}, 0)`.mapWith(
       Number
     ),

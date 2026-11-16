@@ -19,70 +19,28 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 
 import { FeatureGate } from '../-feature-gate';
 import {
   affiliateErrorMessage,
   BackToAffiliates,
   copyText,
-  couponSplit,
   inviteLinkOf,
 } from './-shared';
-
-type CouponMode = 'default' | 'coupon' | 'none';
 
 type InviteCode = {
   id: string;
   code: string;
-  isDefault: boolean;
-  couponMode: CouponMode;
-  couponId: string | null;
-};
-
-type Coupon = {
-  id: string;
-  code: string;
-  discountPercent: number;
   isDefault: boolean;
 };
 
 type InviteCodesResponse = {
   affiliate: { approved: boolean } | null;
   inviteCodes: InviteCode[];
-  coupons: Coupon[];
   inviteParam?: string;
-  /** This affiliate's commission %; a coupon gives the buyer a share of it. */
-  commissionPercent?: number;
 };
 
-const MODES: CouponMode[] = ['default', 'coupon', 'none'];
 const INVITE_CODE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
-
-function modeLabel(mode: CouponMode) {
-  if (mode === 'coupon') return m['affiliates.links.mode_coupon']();
-  if (mode === 'none') return m['affiliates.links.mode_none']();
-  return m['affiliates.links.mode_default']();
-}
-
-function modeTip(mode: CouponMode) {
-  if (mode === 'coupon') return m['affiliates.links.mode_coupon_tip']();
-  if (mode === 'none') return m['affiliates.links.mode_none_tip']();
-  return m['affiliates.links.mode_default_tip']();
-}
-
-function couponLabel(coupon: Coupon, commissionPercent: number) {
-  return m['affiliates.links.coupon_option']({
-    code: coupon.code,
-    discount: couponSplit(commissionPercent, coupon.discountPercent).buyer,
-  });
-}
 
 function InviteLinksPage() {
   const queryClient = useQueryClient();
@@ -90,19 +48,14 @@ function InviteLinksPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<InviteCode | null>(null);
   const [inviteCode, setInviteCode] = useState('');
-  const [couponMode, setCouponMode] = useState<CouponMode>('default');
-  const [couponId, setCouponId] = useState('');
   const [formError, setFormError] = useState('');
 
   const query = useQuery({
     queryKey: ['affiliate-invite-codes'],
     queryFn: () => apiGet<InviteCodesResponse>('/api/affiliates/invite-codes'),
   });
-  const commissionPercent = query.data?.commissionPercent ?? 0;
   const affiliate = query.data?.affiliate;
   const inviteCodes = query.data?.inviteCodes ?? [];
-  const coupons = query.data?.coupons ?? [];
-  const defaultCoupon = coupons.find((c) => c.isDefault) || coupons[0];
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['affiliate-invite-codes'] });
@@ -112,19 +65,13 @@ function InviteLinksPage() {
   const openForm = (row: InviteCode | null) => {
     setEditing(row);
     setInviteCode(row?.code ?? '');
-    setCouponMode(row?.couponMode ?? 'default');
-    setCouponId(row?.couponId || defaultCoupon?.id || '');
     setFormError('');
     setFormOpen(true);
   };
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      const payload = {
-        inviteCode: inviteCode.trim(),
-        couponMode,
-        couponId: couponMode === 'coupon' ? couponId : null,
-      };
+      const payload = { inviteCode: inviteCode.trim() };
       return editing
         ? apiPut('/api/affiliates/invite-codes', { id: editing.id, ...payload })
         : apiPost('/api/affiliates/invite-codes', payload);
@@ -135,7 +82,7 @@ function InviteLinksPage() {
       refresh();
     },
     onError: (e: Error) => {
-      const message = affiliateErrorMessage(e.message, 'invite');
+      const message = affiliateErrorMessage(e.message);
       setFormError(message);
       toast.error(message);
     },
@@ -148,8 +95,7 @@ function InviteLinksPage() {
       toast.success(m['affiliates.links.default_saved']());
       refresh();
     },
-    onError: (e: Error) =>
-      toast.error(affiliateErrorMessage(e.message, 'invite')),
+    onError: (e: Error) => toast.error(affiliateErrorMessage(e.message)),
   });
 
   const deleteMutation = useMutation({
@@ -159,8 +105,7 @@ function InviteLinksPage() {
       toast.success(m['affiliates.links.deleted']());
       refresh();
     },
-    onError: (e: Error) =>
-      toast.error(affiliateErrorMessage(e.message, 'invite')),
+    onError: (e: Error) => toast.error(affiliateErrorMessage(e.message)),
   });
 
   async function handleDelete(row: InviteCode) {
@@ -177,10 +122,6 @@ function InviteLinksPage() {
     e.preventDefault();
     if (!INVITE_CODE_PATTERN.test(inviteCode.trim())) {
       setFormError(m['affiliates.errors.invalid_invite_code']());
-      return;
-    }
-    if (couponMode === 'coupon' && !couponId) {
-      setFormError(m['affiliates.errors.coupon_required']());
       return;
     }
     setFormError('');
@@ -233,7 +174,6 @@ function InviteLinksPage() {
         <div className="space-y-3">
           {inviteCodes.map((row) => {
             const link = inviteLinkOf(row.code, query.data?.inviteParam);
-            const bound = coupons.find((c) => c.id === row.couponId);
             return (
               <Card key={row.id}>
                 <CardHeader>
@@ -300,13 +240,6 @@ function InviteLinksPage() {
                       {m['affiliates.link.copy']()}
                     </Button>
                   </div>
-                  <p className="text-muted-foreground text-sm">
-                    {row.couponMode === 'coupon' && bound
-                      ? couponLabel(bound, commissionPercent)
-                      : row.couponMode === 'default' && defaultCoupon
-                        ? `${modeLabel('default')} · ${couponLabel(defaultCoupon, commissionPercent)}`
-                        : modeLabel(row.couponMode)}
-                  </p>
                   {row.isDefault ? (
                     <p className="text-muted-foreground text-xs">
                       {m['affiliates.links.default_tip']()}
@@ -353,61 +286,6 @@ function InviteLinksPage() {
                 </p>
               ) : null}
             </div>
-
-            <div className="space-y-2">
-              <Label>{m['affiliates.links.coupon_label']()}</Label>
-              <Select
-                value={couponMode}
-                onValueChange={(value) => {
-                  if (value) setCouponMode(value as CouponMode);
-                  setFormError('');
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MODES.map((mode) => (
-                    <SelectItem key={mode} value={mode}>
-                      {modeLabel(mode)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-muted-foreground text-xs">
-                {modeTip(couponMode)}
-              </p>
-            </div>
-
-            {couponMode === 'coupon' ? (
-              <div className="space-y-2">
-                <Label>{m['affiliates.links.coupon_select']()}</Label>
-                {coupons.length ? (
-                  <Select
-                    value={couponId}
-                    onValueChange={(value) => {
-                      if (value) setCouponId(value);
-                      setFormError('');
-                    }}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {coupons.map((coupon) => (
-                        <SelectItem key={coupon.id} value={coupon.id}>
-                          {couponLabel(coupon, commissionPercent)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <p className="text-muted-foreground text-xs">
-                    {m['affiliates.links.no_coupons']()}
-                  </p>
-                )}
-              </div>
-            ) : null}
 
             {formError ? (
               <p className="text-destructive text-sm">{formError}</p>

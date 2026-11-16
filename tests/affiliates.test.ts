@@ -128,38 +128,12 @@ async function pay(
   const session = {
     paymentStatus: 'paid',
     paymentResult: { id: row.paymentSessionId },
-    // A Stripe-reported discount must not replace the recorded coupon.
-    paymentInfo: { paidAt: new Date(), discountCode: 'STRIPE_PROMO' },
+    paymentInfo: { paidAt: new Date() },
   };
   // Webhook + callback racing: settles once.
   await settleCheckoutOrder(row, session, 'stripe');
   await settleCheckoutOrder(row, session, 'stripe');
   return orderNo;
-}
-
-/** A first purchase with a coupon: what checkout charges and records. */
-async function payWithCoupon(
-  buyer: string,
-  couponCode: string,
-  listPrice: number
-) {
-  const { resolveCheckoutDiscount } = await import('../src/server/affiliates');
-  const resolved = await resolveCheckoutDiscount({
-    couponCode,
-    userId: buyer,
-    providerKey: 'stripe',
-    amount: listPrice,
-    currency: 'usd',
-    productType: 'one-time',
-  });
-  assert.ok(!('error' in resolved), JSON.stringify(resolved));
-  const discount = 'discount' in resolved ? resolved.discount : undefined;
-  const orderNo = await pay(buyer, {
-    amount: listPrice - (discount?.amount ?? 0),
-    discountCode: discount?.code ?? null,
-    discountAmount: discount?.amount ?? null,
-  });
-  return { orderNo, discount: discount?.amount ?? 0 };
 }
 
 async function rewardOf(orderNo: string) {
@@ -194,107 +168,49 @@ test('rule: 20% by default, at most 50%, invalid values fall back', async () => 
   assert.equal(percent('abc'), 20);
 });
 
-test('coupons share 0–100% of the commission; never your own', async () => {
-  const create = (couponCode: string, discountPercent: number) =>
-    affiliates.createCoupon({ userId: 'aff', couponCode, discountPercent });
-  assert.equal((await create('save101', 101)).error, 'invalid_discount');
-  assert.equal((await create('saveneg', -1)).error, 'invalid_discount');
-  assert.deepEqual(await create('half', 50), { ok: true });
-  assert.deepEqual(await create('save30', 30), { ok: true });
-  assert.deepEqual(await create('keepall', 0), { ok: true });
-  const notApproved = await affiliates.createCoupon({
-    userId: 'pending',
-    couponCode: 'nope',
-    discountPercent: 5,
-  });
-  assert.equal(notApproved.error, 'not_approved');
-
+test('an invited buyer’s first payment earns 20%: $1000 → $200', async () => {
   const buyer = await newBuyer();
-  const valid = await affiliates.validateCouponForPurchase({
-    couponCode: 'Save30',
-    buyerUserId: buyer,
-  });
-  assert.equal(valid.couponCode, 'SAVE30');
-  assert.equal(valid.discountPercent, 6, '30% of a 20% commission');
-  const own = await affiliates.validateCouponForPurchase({
-    couponCode: 'SAVE30',
-    buyerUserId: 'aff',
-  });
-  assert.equal(own.error, 'own_code');
-  // Sharing nothing gives no discount: not a usable coupon.
-  const zero = await affiliates.validateCouponForPurchase({
-    couponCode: 'KEEPALL',
-  });
-  assert.equal(zero.ok, false);
-});
-
-test('the user’s example: $1000, 20%, 30% shared → $60 off, $140 earned', async () => {
-  const buyer = await newBuyer();
-  const { orderNo, discount } = await payWithCoupon(buyer, 'SAVE30', 100000);
-  assert.equal(discount, 6000);
-  const [paid] = await db()
-    .select()
-    .from(order)
-    .where(eq(order.orderNo, orderNo));
-  assert.equal(paid.amount, 94000);
-  assert.equal(paid.discountCode, 'SAVE30', 'recorded coupon kept');
+  await invite(buyer);
+  const orderNo = await pay(buyer, { amount: 100000 });
   const reward = await rewardOf(orderNo);
   assert.equal(reward.userId, 'aff');
   assert.equal(reward.rewardType, 'cash');
   assert.equal(reward.rewardPercent, 20);
-  assert.equal(reward.rewardAmount, 14000);
+  assert.equal(reward.rewardAmount, 20000);
   assert.equal(reward.rewardScene, 'first_payment');
 });
 
-test('first payment only: later payments get no discount and earn nothing', async () => {
+test('buyers nobody invited earn nothing', async () => {
   const buyer = await newBuyer();
-  await payWithCoupon(buyer, 'HALF', 10000);
-  const again = await affiliates.validateCouponForPurchase({
-    couponCode: 'HALF',
-    buyerUserId: buyer,
-  });
-  assert.equal(again.error, 'first_payment_only');
-  const second = await pay(buyer, { discountCode: 'HALF' });
-  assert.equal(await rewardOf(second), undefined);
+  const orderNo = await pay(buyer, { discountCode: 'STRIPE_PROMO' });
+  assert.equal(await rewardOf(orderNo), undefined);
+});
+
+test('first payment only: later payments earn nothing', async () => {
+  const buyer = await newBuyer();
+  await invite(buyer);
+  assert.ok(await rewardOf(await pay(buyer, { amount: 10000 })));
+  assert.equal(await rewardOf(await pay(buyer)), undefined);
 
   // A refunded first payment still counts: refund-and-rebuy can't reset it.
   const other = await newBuyer();
-  const { orderNo } = await payWithCoupon(other, 'HALF', 10000);
-  await refund(orderNo);
-  const rebuy = await pay(other, { discountCode: 'HALF' });
-  assert.equal(await rewardOf(rebuy), undefined);
+  await invite(other);
+  const first = await pay(other, { amount: 10000 });
+  await refund(first);
+  assert.equal(await rewardOf(await pay(other)), undefined);
 
-  // The affiliate's own purchase with their code earns nothing.
-  const own = await pay('aff', { discountCode: 'HALF' });
-  assert.equal(await rewardOf(own), undefined);
+  // The affiliate can't invite themselves, so their own purchase earns nothing.
+  assert.equal(await rewardOf(await pay('aff')), undefined);
 });
 
-test('coupons apply to one-time purchases only', async () => {
-  const { resolveCheckoutDiscount } = await import('../src/server/affiliates');
+test('a subscription’s first payment earns; a provider coupon is fine', async () => {
   const buyer = await newBuyer();
-  const sub = await resolveCheckoutDiscount({
-    couponCode: 'HALF',
-    userId: buyer,
-    providerKey: 'stripe',
-    amount: 10000,
-    currency: 'usd',
-    productType: 'subscription',
-  });
-  assert.ok('error' in sub);
-  const creem = await resolveCheckoutDiscount({
-    couponCode: 'HALF',
-    userId: buyer,
-    providerKey: 'creem',
-    amount: 10000,
-    currency: 'usd',
-    productType: 'one-time',
-  });
-  assert.ok('error' in creem);
-  // A subscription's first payment still earns the full commission.
   await invite(buyer);
+  // Charged after a Stripe promotion code: the commission is on the charge.
   const orderNo = await pay(buyer, {
     amount: 2900,
     paymentType: 'subscription',
+    discountCode: 'STRIPE_PROMO',
   });
   assert.equal((await rewardOf(orderNo))?.rewardAmount, 580);
 });
@@ -308,46 +224,19 @@ test('master switch off: payments earn nothing', async () => {
   await setRule({});
 });
 
-test('invites: recorded once; invited buyers earn without a coupon', async () => {
+test('invites: recorded once, never self', async () => {
   const [link] = await affiliates.listInviteCodes({ userId: 'aff' });
   assert.ok(link?.isDefault, 'approval creates a default invite link');
+  const before = await affiliates.getInvitesCount({ userId: 'aff' });
   await affiliates.handleInviteNewUser({
     newUserId: 'aff',
     inviteCode: link.code,
   });
+  assert.equal(await affiliates.getInvitesCount({ userId: 'aff' }), before);
   const buyer = await newBuyer();
-  const before = await affiliates.getInvitesCount({ userId: 'aff' });
   await invite(buyer);
   await invite(buyer);
   assert.equal(await affiliates.getInvitesCount({ userId: 'aff' }), before + 1);
-
-  // The link offers the default coupon; 'none' offers none...
-  await affiliates.setDefaultCoupon({
-    userId: 'aff',
-    couponId: (await affiliates.findAffiliateCouponByCode('SAVE30'))!.id,
-  });
-  const referral = await affiliates.getReferralCouponForPurchase({
-    buyerUserId: buyer,
-  });
-  assert.equal(referral?.couponCode, 'SAVE30');
-  await affiliates.updateInviteCode({
-    userId: 'aff',
-    id: link.id,
-    couponMode: 'none',
-  });
-  assert.equal(
-    await affiliates.getInviteLinkCouponForPurchase({ inviteCode: link.code }),
-    null
-  );
-
-  // ...but the referral still earns the full commission.
-  const orderNo = await pay(buyer, { amount: 5000 });
-  assert.equal((await rewardOf(orderNo))?.rewardAmount, 1000);
-  await affiliates.updateInviteCode({
-    userId: 'aff',
-    id: link.id,
-    couponMode: 'default',
-  });
 });
 
 test('renewals earn nothing', async () => {
@@ -368,8 +257,9 @@ test('renewals earn nothing', async () => {
 test('a refund revokes the reward and lowers the balance', async () => {
   const before = await cashBalance();
   const buyer = await newBuyer();
-  const { orderNo } = await payWithCoupon(buyer, 'HALF', 10000);
-  assert.equal(await cashBalance(), before + 1000, '20% − half shared');
+  await invite(buyer);
+  const orderNo = await pay(buyer, { amount: 10000 });
+  assert.equal(await cashBalance(), before + 2000);
   await refund(orderNo);
   assert.equal((await rewardOf(orderNo))?.status, 'revoked');
   assert.equal(await cashBalance(), before);
@@ -385,9 +275,9 @@ test('an affiliate’s own percent (at most 50) overrides the setting', async ()
     commissionPercent: 50,
   });
   const buyer = await newBuyer();
-  const { orderNo, discount } = await payWithCoupon(buyer, 'SAVE30', 10000);
-  assert.equal(discount, 1500, '30% of a 50% commission');
-  assert.equal((await rewardOf(orderNo))?.rewardAmount, 3500);
+  await invite(buyer);
+  const orderNo = await pay(buyer, { amount: 10000 });
+  assert.equal((await rewardOf(orderNo))?.rewardAmount, 5000);
   await affiliates.updateAffiliateUser(affiliate!.id, {
     commissionPercent: 0,
   });
@@ -572,7 +462,6 @@ test('invite codes may not contain reserved words', async () => {
     affiliates.createInviteCode({
       userId: 'aff',
       inviteCode,
-      couponMode: 'none',
     });
   assert.equal((await create('shipany')).error, 'reserved_code');
   assert.equal((await create('Ship-Any2025')).error, 'reserved_code');
@@ -587,32 +476,5 @@ test('invite codes may not contain reserved words', async () => {
     inviteCode: 'shipany-vip',
   });
   assert.equal(renamed.error, 'reserved_code');
-
-  // Coupons too; a coupon that already has the word can still change its
-  // discount.
-  const coupon = (couponCode: string) =>
-    affiliates.createCoupon({ userId: 'aff', couponCode, discountPercent: 5 });
-  assert.equal((await coupon('SHIPANY10')).error, 'reserved_code');
-  assert.equal((await coupon('OFFICIAL_5')).error, 'reserved_code');
-  assert.deepEqual(await coupon('FRIENDS5'), { ok: true });
-  const coupons = await affiliates.listAffiliateCoupons({ userId: 'aff' });
-  const friends = coupons.find((c) => c.code === 'FRIENDS5')!;
-  const renamedCoupon = await affiliates.updateCoupon({
-    userId: 'aff',
-    couponId: friends.id,
-    couponCode: 'SHIP-ANY',
-    discountPercent: 5,
-  });
-  assert.equal(renamedCoupon.error, 'reserved_code');
-  await saveConfigs({ affiliate_reserved_codes: 'friends' });
-  assert.deepEqual(
-    await affiliates.updateCoupon({
-      userId: 'aff',
-      couponId: friends.id,
-      couponCode: 'FRIENDS5',
-      discountPercent: 8,
-    }),
-    { ok: true }
-  );
   await saveConfigs({ affiliate_reserved_codes: '' });
 });

@@ -459,26 +459,7 @@ function AffiliatesAdminPage() {
           codes={r.inviteCodes.map((c) => ({
             code: c.code,
             isDefault: c.isDefault,
-            note:
-              c.couponMode === 'coupon' && c.couponCode
-                ? c.couponCode
-                : tDynamic(`admin.affiliates.coupon_mode.${c.couponMode}`),
           }))}
-        />
-      ),
-    },
-    {
-      header: m['admin.affiliates.fields.coupons'](),
-      cell: (r) => (
-        <CodeSummary
-          codes={r.coupons.map((c) => ({
-            code: c.code,
-            isDefault: c.isDefault,
-            note: m['admin.affiliates.coupon_share']({
-              share: c.discountPercent,
-            }),
-          }))}
-          showNote
         />
       ),
     },
@@ -963,34 +944,6 @@ function AffiliatesAdminPage() {
             <p className="text-muted-foreground -mt-2 text-xs">
               {m['admin.affiliates.edit.commission_tip']()}
             </p>
-            {editing && editing.coupons.length > 0 && (
-              <div className="space-y-1.5">
-                <Label>{m['admin.affiliates.fields.coupons']()}</Label>
-                <ul className="space-y-1 text-sm">
-                  {editing.coupons.map((c) => (
-                    <li
-                      key={c.code}
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      <span className="font-mono text-xs">{c.code}</span>
-                      {c.isDefault && (
-                        <Badge variant="secondary">
-                          {m['admin.affiliates.default_badge']()}
-                        </Badge>
-                      )}
-                      <span className="text-muted-foreground text-xs">
-                        {m['admin.affiliates.coupon_share']({
-                          share: c.discountPercent,
-                        })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-muted-foreground text-xs">
-                  {m['admin.affiliates.edit.coupons_tip']()}
-                </p>
-              </div>
-            )}
             <DialogFooter>
               <Button
                 type="button"
@@ -1285,22 +1238,17 @@ function AffiliatesAdminPage() {
 /** Default code first, the rest as "+N" (hover lists them all). */
 function CodeSummary({
   codes,
-  showNote,
 }: {
-  codes: { code: string; isDefault: boolean; note: string }[];
-  showNote?: boolean;
+  codes: { code: string; isDefault: boolean }[];
 }) {
   if (!codes.length) return <span className="text-muted-foreground">—</span>;
   const primary = codes.find((c) => c.isDefault) ?? codes[0];
   return (
     <div
       className="flex items-center gap-1.5 whitespace-nowrap"
-      title={codes.map((c) => `${c.code} · ${c.note}`).join('\n')}
+      title={codes.map((c) => c.code).join('\n')}
     >
       <span className="font-mono text-xs">{primary.code}</span>
-      {showNote && (
-        <span className="text-muted-foreground text-xs">{primary.note}</span>
-      )}
       {codes.length > 1 && (
         <span className="text-muted-foreground text-xs">
           +{codes.length - 1}

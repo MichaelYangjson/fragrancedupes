@@ -33,7 +33,6 @@ type Statistic = {
   paidCount: number;
   paidFromNewInvites: number;
   paidFromOldInvites: number;
-  paidFromCoupons: number;
   rewardAmount: number;
   withdrawAmount: number;
   unwithdrawnAmount: number;
@@ -306,7 +305,6 @@ function PaidCustomersCell({ row }: { row: Statistic }) {
       row.paidFromOldInvites,
       m['admin.affiliates.statistics.paid_from_old_invites'](),
     ],
-    [row.paidFromCoupons, m['admin.affiliates.statistics.paid_from_coupons']()],
   ] as const;
   return (
     <div className="space-y-1">

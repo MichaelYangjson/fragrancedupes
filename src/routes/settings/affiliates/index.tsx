@@ -6,14 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import {
-  Copy,
-  Handshake,
-  Hourglass,
-  Link2,
-  TicketPercent,
-  Wallet,
-} from 'lucide-react';
+import { Copy, Handshake, Hourglass, Link2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Link } from '@/core/i18n/navigation';
@@ -56,7 +49,6 @@ import { FeatureGate } from '../-feature-gate';
 import {
   affiliateErrorMessage,
   copyText,
-  couponSplit,
   formatAmounts,
   formatMoney,
   inviteLinkOf,
@@ -76,11 +68,6 @@ type AffiliateUser = {
   commissionPercent: number;
   inviteCode: string | null;
   inviteCodeCount: number;
-  inviteCouponCode: string | null;
-  inviteCouponSharePercent: number;
-  couponCode: string | null;
-  couponSharePercent: number;
-  couponCount: number;
 };
 
 type RewardDetail = {
@@ -291,8 +278,8 @@ function AffiliatesPage() {
       {header}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Main invite link: what visitors get through it, per its binding. */}
-        <Card>
+        {/* Main invite link. */}
+        <Card className="lg:col-span-2">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>{m['affiliates.link.card_title']()}</CardTitle>
@@ -331,17 +318,6 @@ function AffiliatesPage() {
                 {m['affiliates.link.empty']()}
               </p>
             )}
-            <p className="text-muted-foreground text-sm">
-              {affiliate.inviteCouponCode
-                ? m['affiliates.link.gives_discount']({
-                    code: affiliate.inviteCouponCode,
-                    discount: couponSplit(
-                      affiliate.commissionPercent,
-                      affiliate.inviteCouponSharePercent
-                    ).buyer,
-                  })
-                : m['affiliates.link.tracking_only']()}
-            </p>
             {affiliate.inviteCode ? (
               <p className="text-muted-foreground text-xs">
                 {m['affiliates.link.any_page']({
@@ -354,64 +330,6 @@ function AffiliatesPage() {
                 {m['affiliates.link.count']({
                   count: affiliate.inviteCodeCount,
                 })}
-              </p>
-            ) : null}
-          </CardContent>
-        </Card>
-
-        {/* Default coupon: the buyer's discount (doesn't change rewards). */}
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>{m['affiliates.coupon.card_title']()}</CardTitle>
-              <Link
-                href="/settings/affiliates/coupons"
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'gap-1.5'
-                )}
-              >
-                <TicketPercent className="size-3.5" />
-                {m['affiliates.coupon.manage']()}
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-primary font-mono text-2xl font-bold">
-                {affiliate.couponCode || '—'}
-              </span>
-              {affiliate.couponCode ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyText(
-                      affiliate.couponCode!,
-                      m['affiliates.coupon.copied']()
-                    )
-                  }
-                  title={m['affiliates.coupon.copy']()}
-                  aria-label={m['affiliates.coupon.copy']()}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <Copy className="size-4" />
-                </button>
-              ) : null}
-            </div>
-            <p className="text-muted-foreground text-sm">
-              {affiliate.couponCode
-                ? m['affiliates.coupon.discount']({
-                    share: affiliate.couponSharePercent,
-                    ...couponSplit(
-                      affiliate.commissionPercent,
-                      affiliate.couponSharePercent
-                    ),
-                  })
-                : m['affiliates.coupon.empty_hint']()}
-            </p>
-            {affiliate.couponCount > 1 ? (
-              <p className="text-muted-foreground text-xs">
-                {m['affiliates.coupon.count']({ count: affiliate.couponCount })}
               </p>
             ) : null}
           </CardContent>

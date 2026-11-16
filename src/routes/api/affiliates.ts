@@ -5,7 +5,6 @@ import { getAffiliateCommissionPercent } from '@/config/affiliates';
 import {
   ensureDefaultInviteCode,
   findAffiliateUserByUserId,
-  getInviteLinkCouponForPurchase,
   getInvites,
   getInvitesCount,
   getRewardDetail,
@@ -15,7 +14,6 @@ import {
   getWithdraws,
   getWithdrawsCount,
   isAffiliateApproved,
-  listAffiliateCoupons,
   listInviteCodes,
 } from '@/modules/affiliates/service';
 import { respData, respErr } from '@/lib/resp';
@@ -42,21 +40,12 @@ async function GET({ request }: { request: Request }) {
     const approved = isAffiliateApproved(affiliate);
     if (approved) await ensureDefaultInviteCode(userId);
 
-    const [rule, rewardDetail, coupons, inviteCodes] = await Promise.all([
+    const [rule, rewardDetail, inviteCodes] = await Promise.all([
       getRewardRule(),
       getRewardDetail({ userId }),
-      approved ? listAffiliateCoupons({ userId }) : [],
       approved ? listInviteCodes({ userId }) : [],
     ]);
-    const defaultCoupon =
-      coupons.find((coupon) => coupon.isDefault) || coupons[0];
     const defaultInviteCode = inviteCodes[0];
-    // What a visitor of the main invite link actually gets (its own binding).
-    const inviteCoupon = defaultInviteCode
-      ? await getInviteLinkCouponForPurchase({
-          inviteCode: defaultInviteCode.code,
-        })
-      : null;
 
     let items: unknown[] = [];
     let total = 0;
@@ -91,13 +80,6 @@ async function GET({ request }: { request: Request }) {
             commissionPercent: getAffiliateCommissionPercent(affiliate, rule),
             inviteCode: defaultInviteCode?.code ?? null,
             inviteCodeCount: inviteCodes.length,
-            inviteCouponCode: inviteCoupon?.couponCode ?? null,
-            // Coupon shares (% of the commission given to the buyer); the
-            // page splits them with commissionPercent.
-            inviteCouponSharePercent: inviteCoupon?.sharePercent ?? 0,
-            couponCode: defaultCoupon?.code ?? null,
-            couponSharePercent: defaultCoupon?.discountPercent ?? 0,
-            couponCount: coupons.length,
           }
         : null,
     });

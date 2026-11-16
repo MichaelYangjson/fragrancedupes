@@ -4,12 +4,8 @@
  * Kept deliberately simple. An affiliate earns cash: a percentage of the
  * buyer's FIRST payment (default 20%, at most 50%; an admin may give one
  * affiliate their own percent within the same cap). Renewals and later
- * payments earn nothing. A paid order belongs to the affiliate whose coupon
- * it used, else to the buyer's inviter.
- *
- * Coupons share the commission with the buyer: an affiliate sets what share
- * of their commission (0–100%) becomes the buyer's discount. With 20% and a
- * 30% share, a $1000 first purchase costs $940 and earns the affiliate $140.
+ * payments earn nothing. A paid order belongs to the buyer's inviter
+ * (recorded at sign-up). Buyers get no discount from the program.
  *
  * A refunded order revokes its reward. Cash waits `holdDays` before it can be
  * withdrawn (`affiliate_reward.available_at`), so a refund in that window is
@@ -48,7 +44,7 @@ export function isValidInviteParam(name: string): boolean {
 }
 
 /**
- * Words an affiliate's own invite or coupon code may not contain (setting
+ * Words an affiliate's own invite code may not contain (setting
  * `affiliate_reserved_codes`, one per line), e.g. brand names. Compared
  * without case, `-` or `_`, so `Ship-Any2025` hits `shipany`.
  */
@@ -136,19 +132,6 @@ export function getAffiliateCommissionPercent(
     own && own > 0 ? own : rule.percent,
     AFFILIATE_MAX_COMMISSION_PERCENT
   );
-}
-
-/**
- * The buyer's discount from a coupon, in minor units: `sharePercent` of the
- * affiliate's commission on `amount` (the price before the discount).
- */
-export function couponDiscountFor(
-  amount: number,
-  commissionPercent: number,
-  sharePercent: number
-): number {
-  const share = Math.min(Math.max(sharePercent, 0), 100);
-  return Math.floor((Math.max(0, amount) * commissionPercent * share) / 10_000);
 }
 
 /** Smallest withdrawable balance for a currency (others use USD's). */

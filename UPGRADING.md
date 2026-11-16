@@ -51,15 +51,14 @@ exports, permission codes, and behavior that changes for end users.
 A referral program behind one master switch (`affiliates_enabled`, at the
 top of Settings → Users → Affiliates and of the Program settings tab of
 `/admin/affiliates`). While it is off nothing runs: no invites recorded, no
-coupons, no rewards on payments. Users apply at `/settings/affiliates` (reviewed at
+rewards on payments. Users apply at `/settings/affiliates` (reviewed at
 `/admin/affiliates`, or approved at once with auto approve), share invite
 links (`?ref=<code>` on any page, the parameter name being a setting, or `/i/<code>`; an admin can
 reserve words, such as brand names, that affiliates' own codes may not
-contain) and coupon codes. When a buyer they
-referred makes their first payment (used their coupon, or signed up
-through their link), they earn a percentage of it in cash (default 20%, at
+contain). When a buyer who signed up through their link makes their
+first payment, they earn a percentage of it in cash (default 20%, at
 most 50%; a per-affiliate override in the admin, same cap). Renewals and
-later payments earn nothing.
+later payments earn nothing. Buyers get no discount from the program.
 
 Cash builds a balance (per currency) that affiliates ask to withdraw; an
 admin pays by hand and marks it done. A cash reward becomes withdrawable
@@ -67,30 +66,24 @@ after a hold period (default 30 days, so a refund or chargeback in that
 window is revoked before any payout), and only once the balance reaches the
 minimum (default $50 / ¥300). Both are settings; the rules can also be
 edited on the Program settings tab of `/admin/affiliates` (needs the settings
-permissions). A refund revokes the reward. A coupon shares the commission: the
-affiliate sets what share of it (0–100%) the buyer gets off, and keeps the
-rest (20% with a 30% share on $1000: $60 off, $140 earned). Coupons apply
-only to a first, one-time purchase. Public page: `/affiliates`.
+permissions). A refund revokes the reward. Public page: `/affiliates`.
 
 New: `src/modules/affiliates/`, `src/config/affiliates.ts`,
 `src/server/affiliates.ts`, `src/core/exchange/usd-rates.ts` (reference
 rates for the admin ranking only), `/api/affiliates/*`,
-`/api/admin/affiliates/*`, six `affiliate_*` tables. Changed together:
-`src/modules/payment/service.ts` (records the coupon on the order; plans,
-writes and revokes rewards inside the order's atomic writes), `src/routes/api/payment/checkout.ts` (`coupon_code`),
-`src/server.ts` (invite link cookie), `src/core/auth/index.ts` (records the
-referral at sign-up), the pricing block, `src/routes/admin/settings.tsx`
+`/api/admin/affiliates/*`, five `affiliate_*` tables. Changed together:
+`src/modules/payment/service.ts` (plans, writes and revokes rewards inside
+the order's atomic writes), `src/server.ts` (invite link cookie),
+`src/core/auth/index.ts` (records the referral at sign-up),
+`src/routes/admin/settings.tsx`
 (select options can be translated; the field renderer moved to
 `src/routes/admin/-setting-field.tsx`), `/api/user/permissions` (admins also
 get their permission codes), `scripts/init-rbac.ts`,
 `src/lib/admin-operations.ts`, `src/server/admin/handlers.ts`.
 
-Coupons don't apply to Creem (it charges its own product price) or to
-subscriptions (a discount would carry into renewals, which earn nothing).
-
 ### Action required
 
-- [ ] Add the `affiliate_user`, `affiliate_coupon`, `affiliate_invite_code`,
+- [ ] Add the `affiliate_user`, `affiliate_invite_code`,
       `affiliate_invite`, `affiliate_reward` and `affiliate_withdraw` tables
       from `schema.<dialect>.ts` to `schema.ts`, then apply the schema.
 - [ ] Register the new permissions: `pnpm admin:token sync-permissions`.
