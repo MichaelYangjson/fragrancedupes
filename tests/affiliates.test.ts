@@ -103,7 +103,8 @@ let seq = 0;
 /** Create an order and settle it as paid; returns its orderNo. */
 async function pay(
   userId: string,
-  values: Partial<typeof order.$inferInsert> = {}
+  values: Partial<typeof order.$inferInsert> = {},
+  paymentInfo: Record<string, unknown> = {}
 ) {
   const orderNo = `ORD-${++seq}`;
   await db()
@@ -128,7 +129,7 @@ async function pay(
   const session = {
     paymentStatus: 'paid',
     paymentResult: { id: row.paymentSessionId },
-    paymentInfo: { paidAt: new Date() },
+    paymentInfo: { paidAt: new Date(), ...paymentInfo },
   };
   // Webhook + callback racing: settles once.
   await settleCheckoutOrder(row, session, 'stripe');
@@ -206,13 +207,29 @@ test('first payment only: later payments earn nothing', async () => {
 test('a subscription’s first payment earns; a provider coupon is fine', async () => {
   const buyer = await newBuyer();
   await invite(buyer);
-  // Charged after a Stripe promotion code: the commission is on the charge.
-  const orderNo = await pay(buyer, {
-    amount: 2900,
-    paymentType: 'subscription',
-    discountCode: 'STRIPE_PROMO',
-  });
-  assert.equal((await rewardOf(orderNo))?.rewardAmount, 580);
+  // List price 1000, charged 800 after a Stripe promotion code: the
+  // commission is 20% of the charge, not of the list price.
+  const orderNo = await pay(
+    buyer,
+    { amount: 1000, paymentType: 'subscription' },
+    {
+      paymentAmount: 800,
+      paymentCurrency: 'usd',
+      discountCode: 'STRIPE_PROMO',
+      discountAmount: 200,
+    }
+  );
+  assert.equal((await rewardOf(orderNo))?.rewardAmount, 160);
+
+  // A 100% promotion code charges nothing, so it earns nothing.
+  const free = await newBuyer();
+  await invite(free);
+  const freeOrder = await pay(
+    free,
+    { amount: 1000 },
+    { paymentAmount: 0, paymentCurrency: 'usd' }
+  );
+  assert.equal(await rewardOf(freeOrder), undefined);
 });
 
 test('master switch off: payments earn nothing', async () => {

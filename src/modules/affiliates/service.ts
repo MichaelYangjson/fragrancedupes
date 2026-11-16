@@ -815,7 +815,24 @@ type PaidOrderLike = {
   orderNo: string;
   amount: number;
   currency: string;
+  /** What the provider actually charged (after its own coupons), if known. */
+  paymentAmount?: number | null;
+  paymentCurrency?: string | null;
 };
+
+/**
+ * What the buyer actually paid: the provider's charged amount when it is in
+ * the order's currency (a Stripe promotion code lowers it), else the list
+ * price.
+ */
+function chargedAmount(o: PaidOrderLike): number {
+  const sameCurrency =
+    !o.paymentCurrency ||
+    o.paymentCurrency.toLowerCase() === (o.currency || '').toLowerCase();
+  const charged =
+    o.paymentAmount != null && sameCurrency ? o.paymentAmount : o.amount;
+  return Math.max(charged || 0, 0);
+}
 
 /** Steps for the order-paid atomic write (the reward row). */
 export type PlannedAffiliateReward = (q: any) => any[];
@@ -861,8 +878,8 @@ async function priorPaymentCount(userId: string, orderNo?: string) {
  * (affiliate accounting must not block a payment).
  *
  * Only the buyer's first payment earns (refunded ones count, so
- * refund-and-rebuy can't reset it). The commission is a percent of
- * `paidOrder.amount`.
+ * refund-and-rebuy can't reset it). The commission is a percent of what
+ * was actually charged (see `chargedAmount`).
  */
 export async function planAffiliateReward(
   paidOrder: PaidOrderLike,
@@ -870,7 +887,7 @@ export async function planAffiliateReward(
 ): Promise<PlannedAffiliateReward | null> {
   try {
     const { userId, orderNo } = paidOrder;
-    const charged = Math.max(paidOrder.amount || 0, 0);
+    const charged = chargedAmount(paidOrder);
     if (!userId || !orderNo || charged <= 0) return null;
 
     // The program's master switch: off means no new rewards (refunds still

@@ -449,7 +449,12 @@ export async function settleCheckoutOrder(
     // Guest post orders submit their draft for review in the same write.
     const guestPost = planGuestPostFulfillment(existingOrder);
     // Affiliate reward (the buyer's inviter), in the same write.
-    const affiliateReward = await planAffiliateReward(existingOrder);
+    // The commission is on what was charged (after any provider coupon).
+    const affiliateReward = await planAffiliateReward({
+      ...existingOrder,
+      paymentAmount: paymentInfo?.paymentAmount,
+      paymentCurrency: paymentInfo?.paymentCurrency,
+    });
 
     let claimed = false;
     try {
