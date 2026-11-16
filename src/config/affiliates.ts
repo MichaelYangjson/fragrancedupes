@@ -1,11 +1,13 @@
 /**
  * Affiliate program rules.
  *
- * Kept deliberately simple. An affiliate earns cash: a percentage of the
- * buyer's FIRST payment (default 20%, at most 50%; an admin may give one
- * affiliate their own percent within the same cap). Renewals and later
- * payments earn nothing. A paid order belongs to the buyer's inviter
- * (recorded at sign-up). Buyers get no discount from the program.
+ * Kept deliberately simple. An affiliate earns cash: a percentage of what a
+ * referred buyer pays (default 20%, at most 50%; an admin may give one
+ * affiliate their own percent within the same cap). Which payments earn is
+ * the `scope`: the buyer's first payment (default), their first N, or every
+ * payment including renewals. Only payments that charged money count, so a
+ * free trial's $0 start isn't one. A paid order belongs to the buyer's
+ * inviter (recorded at sign-up). Buyers get no discount from the program.
  *
  * A refunded order revokes its reward. Cash waits `holdDays` before it can be
  * withdrawn (`affiliate_reward.available_at`), so a refund in that window is
@@ -15,9 +17,20 @@
 /** The highest commission percent (the rule's, or one affiliate's own). */
 export const AFFILIATE_MAX_COMMISSION_PERCENT = 50;
 
+/** Which of a referred buyer's payments earn a commission. */
+export const AFFILIATE_REWARD_SCOPES = ['first', 'first_n', 'all'] as const;
+export type AffiliateRewardScope = (typeof AFFILIATE_REWARD_SCOPES)[number];
+
+/** The most payments `first_n` may cover. */
+export const AFFILIATE_MAX_REWARD_PAYMENTS = 120;
+
 export type AffiliateRewardRule = {
-  /** % of the buyer's first payment (an affiliate may have their own). */
+  /** % of each earning payment (an affiliate may have their own). */
   percent: number;
+  /** first: the first payment; first_n: the first `payments`; all: every one. */
+  scope: AffiliateRewardScope;
+  /** How many payments earn under `first_n`. */
+  payments: number;
   /** Days after the payment before a cash reward can be withdrawn. */
   holdDays: number;
   /** Smallest withdrawable balance, minor units, by currency. */
@@ -29,6 +42,8 @@ export type AffiliateRewardRule = {
 
 export const DEFAULT_AFFILIATE_REWARD_RULE: AffiliateRewardRule = {
   percent: 20,
+  scope: 'first',
+  payments: 3,
   holdDays: 30,
   minWithdrawUsd: 5000, // $50
   minWithdrawCny: 30000, // ¥300
@@ -101,6 +116,17 @@ export function getAffiliateRewardRule(
       0,
       AFFILIATE_MAX_COMMISSION_PERCENT
     ),
+    scope: (AFFILIATE_REWARD_SCOPES as readonly string[]).includes(
+      (c.affiliate_reward_scope || '').trim()
+    )
+      ? (c.affiliate_reward_scope!.trim() as AffiliateRewardScope)
+      : d.scope,
+    payments: intSetting(
+      c.affiliate_reward_payments,
+      d.payments,
+      1,
+      AFFILIATE_MAX_REWARD_PAYMENTS
+    ),
     holdDays: intSetting(c.affiliate_hold_days, d.holdDays, 0, 3650),
     minWithdrawUsd: intSetting(
       c.affiliate_min_withdraw_usd,
@@ -120,6 +146,15 @@ export function getAffiliateRewardRule(
       ? c.affiliate_invite_param!.trim()
       : d.inviteParam,
   };
+}
+
+/**
+ * How many of a buyer's charged payments earn under the rule: 1, N, or
+ * null for every one.
+ */
+export function rewardPaymentLimit(rule: AffiliateRewardRule): number | null {
+  if (rule.scope === 'all') return null;
+  return rule.scope === 'first_n' ? rule.payments : 1;
 }
 
 /** Effective commission percent for one affiliate (their own, else the rule's). */

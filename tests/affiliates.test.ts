@@ -73,6 +73,8 @@ async function setRule(values: Record<string, string>) {
   await saveConfigs({
     affiliates_enabled: 'true',
     affiliate_reward_percent: '',
+    affiliate_reward_scope: '',
+    affiliate_reward_payments: '',
     affiliate_min_withdraw_usd: '',
     affiliate_min_withdraw_cny: '',
     // No hold unless a test sets one, so balances move at once.
@@ -241,12 +243,15 @@ test('a subscription’s first payment earns; a provider coupon is fine', async 
   assert.equal(await rewardOf(freeOrder), undefined);
 });
 
-test('a free trial earns on its first real charge (a renewal), once', async () => {
-  const buyer = await newBuyer();
-  await invite(buyer);
-  const DAY = 86_400_000;
+const DAY = 86_400_000;
+
+/**
+ * A $10/month subscription through the real settlement path. The checkout
+ * charges `firstCharge` (0 = a free trial); `renew()` settles the next
+ * period's $10 charge.
+ */
+async function subscribe(buyer: string, firstCharge: number) {
   const start = new Date('2026-10-01T00:00:00Z');
-  const trialEnd = new Date(start.getTime() + 7 * DAY);
   const orderNo = `ORD-${++seq}`;
   await db()
     .insert(order)
@@ -266,32 +271,37 @@ test('a free trial earns on its first real charge (a renewal), once', async () =
     .select()
     .from(order)
     .where(eq(order.orderNo, orderNo));
-  // Trial start: the checkout charges $0.
+  let periodStart = new Date(start.getTime() + 7 * DAY);
   await settleCheckoutOrder(
     row,
     {
       paymentStatus: 'paid',
       paymentResult: { id: row.paymentSessionId },
-      paymentInfo: { paidAt: start, paymentAmount: 0, paymentCurrency: 'usd' },
+      paymentInfo: {
+        paidAt: start,
+        paymentAmount: firstCharge,
+        paymentCurrency: 'usd',
+      },
       subscriptionId: `sub_${orderNo}`,
       subscriptionResult: {},
       subscriptionInfo: {
-        status: 'trialing',
+        status: firstCharge > 0 ? 'active' : 'trialing',
         amount: 1000,
         currency: 'usd',
         interval: 'month',
         intervalCount: 1,
         currentPeriodStart: start,
-        currentPeriodEnd: trialEnd,
+        currentPeriodEnd: periodStart,
       },
     },
     'stripe'
   );
-  assert.equal(await rewardOf(orderNo), undefined);
-
-  const renew = (periodStart: Date, transactionId: string) =>
-    handleSubscriptionRenewal(
-      {
+  let n = 0;
+  return {
+    orderNo,
+    async renew() {
+      const transactionId = `pi_${orderNo}_${++n}`;
+      const session = {
         paymentStatus: 'paid',
         paymentResult: { id: transactionId },
         paymentInfo: {
@@ -305,26 +315,130 @@ test('a free trial earns on its first real charge (a renewal), once', async () =
           currentPeriodStart: periodStart,
           currentPeriodEnd: new Date(periodStart.getTime() + 30 * DAY),
         },
-      },
-      'stripe'
-    );
-  const rewardsOf = () =>
-    db()
-      .select()
-      .from(affiliateReward)
-      .innerJoin(order, eq(order.orderNo, affiliateReward.orderNo))
-      .where(eq(order.userId, buyer));
+      };
+      // Duplicate delivery: settles once.
+      await handleSubscriptionRenewal(session, 'stripe');
+      await handleSubscriptionRenewal(session, 'stripe');
+      periodStart = session.subscriptionInfo.currentPeriodEnd;
+    },
+  };
+}
+
+/** The buyer's rewards, oldest order first. */
+async function rewardsOfBuyer(buyer: string) {
+  const rows = await db()
+    .select()
+    .from(affiliateReward)
+    .innerJoin(order, eq(order.orderNo, affiliateReward.orderNo))
+    .where(eq(order.userId, buyer));
+  return rows
+    .map((r: any) => r.affiliate_reward)
+    .sort((a: any, b: any) => +a.createdAt - +b.createdAt);
+}
+
+test('a free trial earns on its first real charge (a renewal), once', async () => {
+  const buyer = await newBuyer();
+  await invite(buyer);
+  const sub = await subscribe(buyer, 0);
+  // Trial start: the checkout charges $0, nothing earned.
+  assert.equal(await rewardOf(sub.orderNo), undefined);
 
   // The first real charge after the trial earns 20%.
-  await renew(trialEnd, `pi_${orderNo}_1`);
-  let rewards = await rewardsOf();
+  await sub.renew();
+  let rewards = await rewardsOfBuyer(buyer);
   assert.equal(rewards.length, 1);
-  assert.equal(rewards[0].affiliate_reward.rewardAmount, 200);
+  assert.equal(rewards[0].rewardAmount, 200);
 
   // The next renewal earns nothing.
-  await renew(new Date(trialEnd.getTime() + 30 * DAY), `pi_${orderNo}_2`);
-  rewards = await rewardsOf();
+  await sub.renew();
+  rewards = await rewardsOfBuyer(buyer);
   assert.equal(rewards.length, 1);
+});
+
+test('rule: payments that earn — first (default), first N, every one', async () => {
+  const { getAffiliateRewardRule, rewardPaymentLimit } =
+    await import('../src/config/affiliates');
+  const rule = (c: Record<string, string>) => getAffiliateRewardRule(c);
+  assert.equal(rule({}).scope, 'first');
+  assert.equal(rewardPaymentLimit(rule({})), 1);
+  assert.equal(rule({ affiliate_reward_scope: 'bogus' }).scope, 'first');
+  assert.equal(
+    rewardPaymentLimit(rule({ affiliate_reward_scope: 'first_n' })),
+    3,
+    'N defaults to 3'
+  );
+  assert.equal(
+    rewardPaymentLimit(
+      rule({
+        affiliate_reward_scope: 'first_n',
+        affiliate_reward_payments: '5',
+      })
+    ),
+    5
+  );
+  assert.equal(
+    rule({ affiliate_reward_payments: '0' }).payments,
+    1,
+    'at least 1'
+  );
+  assert.equal(
+    rule({ affiliate_reward_payments: '999' }).payments,
+    120,
+    'at most 120'
+  );
+  assert.equal(
+    rewardPaymentLimit(rule({ affiliate_reward_scope: 'all' })),
+    null
+  );
+});
+
+test('first N payments: renewals count, a trial’s $0 start doesn’t, refunds do', async () => {
+  await setRule({
+    affiliate_reward_scope: 'first_n',
+    affiliate_reward_payments: '3',
+  });
+  try {
+    // Trial ($0) + 4 renewals: renewals 1–3 earn, the 4th doesn't.
+    const buyer = await newBuyer();
+    await invite(buyer);
+    const sub = await subscribe(buyer, 0);
+    for (let i = 0; i < 4; i++) await sub.renew();
+    const rewards = await rewardsOfBuyer(buyer);
+    assert.deepEqual(
+      rewards.map((r: any) => r.rewardAmount),
+      [200, 200, 200]
+    );
+
+    // One-time purchases count the same way; a refunded one still uses a slot.
+    const other = await newBuyer();
+    await invite(other);
+    const first = await pay(other, { amount: 1000 });
+    assert.equal((await rewardOf(first))?.rewardAmount, 200);
+    await refund(first);
+    assert.equal((await rewardOf(first))?.status, 'revoked');
+    assert.ok(await rewardOf(await pay(other, { amount: 1000 })));
+    assert.ok(await rewardOf(await pay(other, { amount: 1000 })));
+    assert.equal(await rewardOf(await pay(other, { amount: 1000 })), undefined);
+  } finally {
+    await setRule({});
+  }
+});
+
+test('every payment: checkout and each renewal earn', async () => {
+  await setRule({ affiliate_reward_scope: 'all' });
+  try {
+    const buyer = await newBuyer();
+    await invite(buyer);
+    const sub = await subscribe(buyer, 1000);
+    for (let i = 0; i < 3; i++) await sub.renew();
+    const rewards = await rewardsOfBuyer(buyer);
+    assert.equal(rewards.length, 4);
+    assert.ok(rewards.every((r: any) => r.rewardAmount === 200));
+    // Each reward is keyed by its own order.
+    assert.equal(new Set(rewards.map((r: any) => r.orderNo)).size, 4);
+  } finally {
+    await setRule({});
+  }
 });
 
 test('master switch off: payments earn nothing', async () => {

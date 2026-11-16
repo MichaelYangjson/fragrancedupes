@@ -5,7 +5,10 @@
  * and they'll automatically appear in the admin panel.
  */
 
-import { DEFAULT_AFFILIATE_REWARD_RULE } from '@/config/affiliates';
+import {
+  AFFILIATE_REWARD_SCOPES,
+  DEFAULT_AFFILIATE_REWARD_RULE,
+} from '@/config/affiliates';
 import {
   APPEARANCE_ENABLED_KEY,
   COLOR_MODE_CONFIG_KEY,
@@ -453,9 +456,26 @@ export function getSettings(): Setting[] {
     },
     {
       name: 'affiliate_reward_percent',
-      title: 'Commission (% of the first payment, at most 50)',
+      title: 'Commission (% of each earning payment, at most 50)',
       type: 'number',
       placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.percent),
+      group: 'affiliates',
+      tab: 'user',
+    },
+    {
+      name: 'affiliate_reward_scope',
+      title: 'Payments that earn',
+      type: 'select',
+      options: AFFILIATE_REWARD_SCOPES.map((v) => ({ label: v, value: v })),
+      group: 'affiliates',
+      tab: 'user',
+      defaultValue: DEFAULT_AFFILIATE_REWARD_RULE.scope,
+    },
+    {
+      name: 'affiliate_reward_payments',
+      title: 'Number of payments (for "first N payments")',
+      type: 'number',
+      placeholder: String(DEFAULT_AFFILIATE_REWARD_RULE.payments),
       group: 'affiliates',
       tab: 'user',
     },

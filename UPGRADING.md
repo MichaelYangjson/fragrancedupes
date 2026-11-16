@@ -55,11 +55,13 @@ rewards on payments. Users apply at `/settings/affiliates` (reviewed at
 `/admin/affiliates`, or approved at once with auto approve), share invite
 links (`?ref=<code>` on any page, the parameter name being a setting, or `/i/<code>`; an admin can
 reserve words, such as brand names, that affiliates' own codes may not
-contain). When a buyer who signed up through their link makes their
-first payment, they earn a percentage of it in cash (default 20%, at
-most 50%; a per-affiliate override in the admin, same cap), on what
-the provider actually charged. A free trial earns on its first real
-charge. Renewals and later payments earn nothing. Settlement now stores
+contain). When a buyer who signed up through their link pays, they earn
+a percentage of it in cash (default 20%, at most 50%; a per-affiliate
+override in the admin, same cap), on what the provider actually charged.
+Which payments earn is a setting (`affiliate_reward_scope`): the first
+payment (default), the first N (`affiliate_reward_payments`, default 3)
+or every payment, renewals included. A free trial's $0 start doesn't
+count; its first real charge does. Settlement now stores
 a $0 charge as `payment_amount = 0` (it used to store null). Buyers get no discount from the program.
 
 Cash builds a balance (per currency) that affiliates ask to withdraw; an

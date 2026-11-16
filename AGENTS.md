@@ -150,7 +150,7 @@ API routes are thin server-route wrappers — they check auth, parse params, cal
 - `ai-tasks/service.ts` calls `credits/` for consumption/revocation. This is the second.
 - `payment/service.ts` also calls `notify/` to push a bot message (Telegram/Feishu/WeCom, configured in the admin Notify tab) after a paid order commits. Channel senders live in `@/core/notify`.
 - `payment/service.ts` calls `guest-posts/` (`planGuestPostFulfillment`, `planGuestPostRefund`) so a paid guest post order publishes its article, and a refund takes it down, in the same atomic write. This is the third.
-- `payment/service.ts` calls `affiliates/` (`planAffiliateReward`, `planAffiliateRewardRevoke`) so a referred first payment rewards its affiliate, and a refund revokes it, in the same atomic write. This is the fourth.
+- `payment/service.ts` calls `affiliates/` (`planAffiliateReward`, `planAffiliateRewardRevoke`) so a referred buyer's payment (checkout or renewal) rewards its affiliate, and a refund revokes it, in the same atomic write. This is the fourth.
 - All other modules are fully independent.
 
 ## Key Patterns
@@ -473,13 +473,16 @@ invite (refunds still revoke). Users apply at
 auto approve). Public page: `/affiliates`.
 
 - Kept deliberately simple (`src/config/affiliates.ts`): affiliates earn
-  cash, a % of the referred buyer's FIRST payment only (setting
+  cash, a % of a referred buyer's payments (setting
   `affiliate_reward_percent`, default 20, at most 50; an admin may give one
-  affiliate their own % under the same cap). Renewals and later payments
-  earn nothing. "First payment" means the first one that charged money:
-  a free trial's $0 start doesn't count, so its first real charge (a
-  renewal, which also calls `planAffiliateReward`) earns. Rewarding
-  invites with credits is a separate feature.
+  affiliate their own % under the same cap). Which payments earn is
+  `affiliate_reward_scope`: `first` (default), `first_n` (the first
+  `affiliate_reward_payments`, default 3) or `all`, renewals included
+  (`rewardPaymentLimit()`). Only payments that charged money count: a free
+  trial's $0 start doesn't, so its first real charge (a renewal, which
+  also calls `planAffiliateReward`) is the first payment. Refunded
+  payments still use up a slot. Rewarding invites with credits is a
+  separate feature.
 - No buyer discounts or affiliate coupon codes: a paid order belongs to the
   buyer's inviter (recorded at sign-up). Its commission is a % of what was
   charged, so a provider-side coupon (e.g. a Stripe promotion code) simply

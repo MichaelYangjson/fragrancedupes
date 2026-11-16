@@ -11,6 +11,8 @@ import { m } from '@/paraglide/messages.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
 import {
   rewardHeadline,
+  rewardRenewalsAnswer,
+  rewardScopeNote,
   rewardScopeText,
 } from '@/blocks/affiliate-reward-rule';
 import {
@@ -90,6 +92,7 @@ export function AffiliatesLanding() {
     },
   ];
 
+  const rule = statusQuery.data?.rule ?? null;
   const faqs = [
     {
       q: m['landing.affiliates.faq_join_q'](),
@@ -101,7 +104,7 @@ export function AffiliatesLanding() {
     },
     {
       q: m['landing.affiliates.faq_renewals_q'](),
-      a: m['landing.affiliates.faq_renewals_a'](),
+      a: rewardRenewalsAnswer(rule),
     },
     {
       q: m['landing.affiliates.faq_refunds_q'](),
@@ -113,7 +116,6 @@ export function AffiliatesLanding() {
     },
   ];
 
-  const rule = statusQuery.data?.rule ?? null;
   // What an affiliate earns, from the admin's rule.
   const earnCards = rule
     ? [
@@ -125,8 +127,8 @@ export function AffiliatesLanding() {
         },
         {
           label: m['landing.affiliates.earn_scope'](),
-          value: rewardScopeText(),
-          note: m['landing.affiliates.earn_scope_note'](),
+          value: rewardScopeText(rule),
+          note: rewardScopeNote(rule),
           extra: '',
         },
         {

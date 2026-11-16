@@ -32,6 +32,7 @@ import {
   parseReservedInviteWords,
   percentOf,
   rewardAvailableAt,
+  rewardPaymentLimit,
   type AffiliateRewardRule,
 } from '@/config/affiliates';
 import {
@@ -873,10 +874,11 @@ async function priorPaymentCount(userId: string, orderNo?: string) {
  * The affiliate reward for a paid order, or null. Reads only; never throws
  * (affiliate accounting must not block a payment).
  *
- * Only the buyer's first charged payment earns, whether a checkout or a
- * subscription renewal (a free trial ends in a renewal). Refunded ones
- * count, so refund-and-rebuy can't reset it. The commission is a percent of what
- * was actually charged (see `chargedAmount`).
+ * Which payments earn is the rule's scope: the buyer's first charged
+ * payment, their first N, or all of them, whether checkouts or subscription
+ * renewals (a free trial's first charge is a renewal). Refunded payments
+ * still count toward N, so refund-and-rebuy can't reset it. The commission
+ * is a percent of what was actually charged (see `chargedAmount`).
  */
 export async function planAffiliateReward(
   paidOrder: PaidOrderLike,
@@ -894,9 +896,12 @@ export async function planAffiliateReward(
 
     const owner = await attributeOrder(paidOrder);
     if (!owner) return null;
-    if ((await priorPaymentCount(userId, orderNo)) > 0) return null;
 
     const r = rule ?? getAffiliateRewardRule(configs);
+    const limit = rewardPaymentLimit(r);
+    if (limit !== null && (await priorPaymentCount(userId, orderNo)) >= limit)
+      return null;
+
     const rewardPercent = getAffiliateCommissionPercent(owner, r);
     const rewardAmount = percentOf(charged, rewardPercent);
     if (rewardAmount <= 0) return null;
@@ -911,7 +916,7 @@ export async function planAffiliateReward(
       rewardPercent,
       rewardAmount,
       rewardCurrency: (paidOrder.currency || 'usd').toUpperCase(),
-      rewardScene: 'first_payment',
+      rewardScene: r.scope === 'first' ? 'first_payment' : 'payment',
       status: 'active',
       // Waits out the refund window before it can be withdrawn.
       availableAt: rewardAvailableAt(r),
