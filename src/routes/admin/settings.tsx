@@ -3,16 +3,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import {
   ChevronDown,
+  CircleCheck,
   ExternalLink,
   FlaskConical,
+  Link2,
   Minus,
   Plus,
   Save,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
+import { z } from 'zod';
 
 import { tDynamic } from '@/core/i18n/dynamic';
+import { envConfigs } from '@/config';
 import {
   APPEARANCE_ENABLED_KEY,
   COLOR_MODE_CONFIG_KEY,
@@ -22,11 +26,14 @@ import {
   getSettingGroups,
   getSettings,
   getSettingTabs,
+  type Setting,
 } from '@/modules/config/settings';
 import { getTestSpec } from '@/modules/config/settings-test-specs';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
+import { withUtmSource } from '@/lib/utm';
 import { m } from '@/paraglide/messages.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import { useAppearance } from '@/hooks/use-appearance';
 import { SettingsTestDialog } from '@/components/admin/settings-test-dialog';
 import { Button } from '@/components/ui/button';
@@ -41,6 +48,11 @@ import {
 } from './-setting-field';
 
 function AdminSettingsPage() {
+  const tabs = getSettingTabs();
+  const search = Route.useSearch();
+  const requestedTab = tabs.some((tab) => tab.name === search.tab)
+    ? search.tab
+    : 'general';
   const placeholders: Record<string, string> = {
     creem_test_amount: m['admin.settings.placeholders.creem_test_amount'](),
     paypal_test_amount: m['admin.settings.placeholders.paypal_test_amount'](),
@@ -50,7 +62,7 @@ function AdminSettingsPage() {
   const queryClient = useQueryClient();
   const router = useRouter();
   const [configs, setConfigs] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState(requestedTab);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [testingGroup, setTestingGroup] = useState<string | null>(null);
   const [customRows, setCustomRows] = useState<
@@ -66,9 +78,28 @@ function AdminSettingsPage() {
     });
   }
 
-  const tabs = getSettingTabs();
   const groups = getSettingGroups();
   const settings = getSettings();
+
+  useEffect(() => {
+    if (requestedTab) setActiveTab(requestedTab);
+  }, [requestedTab]);
+
+  // Back from the "Connect DataAny" handshake (/api/admin/dataany/callback).
+  useEffect(() => {
+    const outcome = search.dataany;
+    if (!outcome) return;
+    if (outcome === 'connected')
+      toast.success(m['admin.settings.dataany.connected_toast']());
+    else if (outcome === 'denied')
+      toast.message(m['admin.settings.dataany.denied_toast']());
+    else toast.error(m['admin.settings.dataany.error_toast']());
+    router.navigate({
+      to: '/admin/settings',
+      search: { tab: requestedTab },
+      replace: true,
+    });
+  }, [search.dataany]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: loadedConfigs, isLoading } = useQuery({
     queryKey: ['admin-config'],
@@ -173,6 +204,18 @@ function AdminSettingsPage() {
     },
   });
 
+  const disconnectMutation = useMutation({
+    mutationFn: () => apiPost('/api/admin/config', { dataany_website_id: '' }),
+    onSuccess: () => {
+      toast.success(m['admin.settings.dataany.disconnected_toast']());
+      queryClient.invalidateQueries({ queryKey: ['admin-config'] });
+      router.invalidate();
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || m['admin.settings.save_error']());
+    },
+  });
+
   const saving = saveMutation.isPending || customSaveMutation.isPending;
 
   function handleSave() {
@@ -217,7 +260,14 @@ function AdminSettingsPage() {
           {tabs.map((tab) => (
             <button
               key={tab.name}
-              onClick={() => setActiveTab(tab.name)}
+              onClick={() => {
+                setActiveTab(tab.name);
+                router.navigate({
+                  to: '/admin/settings',
+                  search: { tab: tab.name },
+                  replace: true,
+                });
+              }}
               aria-current={activeTab === tab.name ? 'page' : undefined}
               className={cn(
                 '-mb-px border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors',
@@ -300,7 +350,8 @@ function AdminSettingsPage() {
                   // Appearance options only show once the switch is on.
                   (s.group !== 'appearance' ||
                     s.name === APPEARANCE_ENABLED_KEY ||
-                    configs[APPEARANCE_ENABLED_KEY] === 'true')
+                    configs[APPEARANCE_ENABLED_KEY] === 'true') &&
+                  isShown(s, configs, settings)
               );
               if (groupSettings.length === 0) return null;
 
@@ -312,8 +363,23 @@ function AdminSettingsPage() {
                     onClick={() => toggleCollapse(group.name)}
                   >
                     <div className="flex items-center justify-between">
-                      <CardTitle>
+                      <CardTitle className="flex items-center gap-1.5">
                         {tDynamic(`admin.settings.groups.${group.name}.title`)}
+                        {group.link && (
+                          <a
+                            href={withUtmSource(group.link, {
+                              utm_medium: 'admin_settings',
+                            })}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={m['admin.settings.open_website']()}
+                            title={m['admin.settings.open_website']()}
+                            className="text-muted-foreground hover:text-foreground rounded-sm transition-colors"
+                          >
+                            <ExternalLink className="size-4" />
+                          </a>
+                        )}
                       </CardTitle>
                       <div className="flex items-center gap-2">
                         {testSpec && (
@@ -358,6 +424,24 @@ function AdminSettingsPage() {
                           onChange={(v) => handleChange(setting.name, v)}
                         />
                       ))}
+                      {group.name === 'dataany' &&
+                        settingValue(
+                          'dataany_connect_method',
+                          configs,
+                          settings
+                        ) === 'oauth' && (
+                          <DataAnyConnect
+                            websiteId={configs.dataany_website_id || ''}
+                            onDisconnect={() => {
+                              setConfigs((prev) => ({
+                                ...prev,
+                                dataany_website_id: '',
+                              }));
+                              disconnectMutation.mutate();
+                            }}
+                            disconnecting={disconnectMutation.isPending}
+                          />
+                        )}
                     </CardContent>
                   )}
                 </Card>
@@ -383,6 +467,102 @@ function AdminSettingsPage() {
           )}
         />
       )}
+    </div>
+  );
+}
+
+/** A setting's current value: the form's, else its default. */
+function settingValue(
+  name: string,
+  configs: Record<string, string>,
+  settings: Setting[]
+) {
+  return (
+    configs[name] || settings.find((s) => s.name === name)?.defaultValue || ''
+  );
+}
+
+function isShown(
+  setting: Setting,
+  configs: Record<string, string>,
+  settings: Setting[]
+) {
+  const when = setting.showWhen;
+  return !when || settingValue(when.name, configs, settings) === when.value;
+}
+
+/**
+ * OAuth mode of the DataAny group: the browser goes to DataAny to approve
+ * this domain and comes back with the website id already saved.
+ */
+function DataAnyConnect({
+  websiteId,
+  onDisconnect,
+  disconnecting,
+}: {
+  websiteId: string;
+  onDisconnect: () => void;
+  disconnecting: boolean;
+}) {
+  let domain = '';
+  try {
+    domain = new URL(
+      (typeof window !== 'undefined' && window.location.origin) ||
+        envConfigs.app_url
+    ).hostname.replace(/^www\./, '');
+  } catch {}
+  // The locale comes back with the callback, so the admin returns to the
+  // settings page in the same language.
+  const connectHref = `/api/admin/dataany/connect?locale=${encodeURIComponent(getLocale())}`;
+  return (
+    <div className="border-border bg-muted/35 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+          {websiteId ? (
+            <CircleCheck className="size-4" />
+          ) : (
+            <Link2 className="size-4" />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          {websiteId ? (
+            <>
+              <p className="text-sm font-semibold">
+                {m['admin.settings.dataany.connected']()}
+              </p>
+              <code className="text-muted-foreground font-mono text-xs break-all">
+                {websiteId}
+              </code>
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              {m['admin.settings.dataany.not_connected']({ domain })}
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          {websiteId && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={disconnecting}
+              onClick={onDisconnect}
+            >
+              {m['admin.settings.dataany.disconnect']()}
+            </Button>
+          )}
+          {/* A full navigation: the server sets the state cookie and redirects. */}
+          <Button
+            variant={websiteId ? 'outline' : 'default'}
+            size="sm"
+            onClick={() => window.location.assign(connectHref)}
+          >
+            {websiteId
+              ? m['admin.settings.dataany.reconnect']()
+              : m['admin.settings.dataany.connect']()}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -442,5 +622,9 @@ const INSTANT_SETTINGS = new Set([
 ]);
 
 export const Route = createFileRoute('/admin/settings')({
+  validateSearch: z.object({
+    tab: z.string().optional(),
+    dataany: z.string().optional(),
+  }),
   component: AdminSettingsPage,
 });

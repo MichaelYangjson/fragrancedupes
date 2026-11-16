@@ -231,6 +231,8 @@ export const testSpecs: Record<string, TestSpec> = {
   },
   // Notify: no inputs. The settings group sends a sample paid order and a
   // sample ticket to every configured bot; channel groups test just that bot.
+  // Dry-run pageview: checks the website id and this domain, stores nothing.
+  dataany: { group: 'dataany', fields: [] },
   notify_settings: { group: 'notify_settings', fields: [] },
   notify_telegram: { group: 'notify_telegram', fields: [] },
   notify_feishu: { group: 'notify_feishu', fields: [] },

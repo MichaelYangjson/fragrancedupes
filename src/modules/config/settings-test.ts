@@ -22,6 +22,7 @@ import {
 import { PaymentType, type PaymentOrder } from '@/core/payment/types';
 import { R2Provider } from '@/core/storage/r2';
 import { envConfigs } from '@/config';
+import { dataanyOrigin, isWebsiteId } from '@/lib/dataany-connect';
 import { getUniSeq } from '@/lib/hash';
 
 import type { TestResult } from './settings-test-specs';
@@ -58,6 +59,8 @@ export async function runTest(
         return await testReplicate(inputs, configs);
       case 'fal':
         return await testFal(inputs, configs);
+      case 'dataany':
+        return await testDataany(configs);
       default:
         return { success: false, message: `No test available for "${group}"` };
     }
@@ -498,5 +501,79 @@ async function testFal(
     success: true,
     message: 'Fal accepted the request',
     details: { 'Task ID': result.taskId, Status: result.taskStatus },
+  };
+}
+
+/**
+ * DataAny: the tracker loads, and a dry-run pageview from this site's URL
+ * passes the same checks a real one does (website id exists and is active,
+ * this domain is on the site). Nothing is stored. DATAANY_URL is server env,
+ * never a setting, so this only ever calls the configured DataAny.
+ */
+async function testDataany(
+  configs: Record<string, string>
+): Promise<TestResult> {
+  const websiteId = (configs.dataany_website_id || '').trim();
+  if (!isWebsiteId(websiteId))
+    return {
+      success: false,
+      message: websiteId
+        ? 'The website ID is not valid (it starts with da_).'
+        : 'Not connected yet: connect with OAuth or enter a website ID.',
+    };
+
+  const origin = dataanyOrigin(envConfigs.dataany_url);
+  const pageUrl = new URL('/', envConfigs.app_url).toString();
+  const details: Record<string, string> = {
+    'Website ID': websiteId,
+    Page: pageUrl,
+  };
+
+  const script = await fetch(`${origin}/js/script.js`, {
+    signal: AbortSignal.timeout(10_000),
+  });
+  details.Script = `HTTP ${script.status}`;
+  if (!script.ok)
+    return {
+      success: false,
+      message: `The tracker script failed to load (HTTP ${script.status}).`,
+      details,
+    };
+
+  const response = await fetch(`${origin}/api/collect`, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: JSON.stringify({
+      publicKey: websiteId,
+      type: 'pageview',
+      url: pageUrl,
+      pathname: '/',
+      test: true,
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const result = (await response.json().catch(() => null)) as {
+    code?: number;
+    message?: string;
+    data?: { domain?: string };
+  } | null;
+  if (result?.code !== 0) {
+    const reason = result?.message || `HTTP ${response.status}`;
+    return {
+      success: false,
+      message:
+        reason === 'Website domain does not match'
+          ? `DataAny rejected ${new URL(pageUrl).hostname}: it is not a domain of this website. Add it in the site settings on DataAny, or reconnect.`
+          : reason === 'Unknown website'
+            ? 'DataAny has no active website with this ID. Reconnect, or check the ID.'
+            : `DataAny rejected the test pageview: ${reason}`,
+      details,
+    };
+  }
+  if (result.data?.domain) details['DataAny site'] = result.data.domain;
+  return {
+    success: true,
+    message: 'DataAny accepted a test pageview from this site (not recorded).',
+    details,
   };
 }

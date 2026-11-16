@@ -19,6 +19,9 @@ export const envConfigs: Record<string, string> = {
   app_name: publicEnv('VITE_APP_NAME') ?? 'ShipAny',
   app_description: publicEnv('VITE_APP_DESCRIPTION') ?? 'Ship your SaaS faster',
   app_logo: publicEnv('VITE_APP_LOGO') ?? '/logo.svg',
+  // Server-only: the DataAny instance that serves the tracker and the
+  // "Connect DataAny" page. Blank = https://dataany.ai.
+  dataany_url: procEnv.DATAANY_URL ?? '',
 
   // Database
   database_url: procEnv.DATABASE_URL ?? '',

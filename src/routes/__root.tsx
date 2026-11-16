@@ -33,6 +33,7 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { useCookieConsent } from '@/hooks/use-cookie-consent';
 import { CookieConsent } from '@/blocks/cookie-consent';
 import { Ads } from '@/components/analytics/ads';
+import { DataAny } from '@/components/analytics/dataany';
 import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 import { Plausible } from '@/components/analytics/plausible';
 import { CustomerService } from '@/components/customer-service';
@@ -54,6 +55,7 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
   const { getAllConfigs } = await import('@/modules/config/service');
   const { getCookie } = await import('@tanstack/react-start/server');
   const { safeEmbedSetting } = await import('@/lib/embed-ids');
+  const { dataanyOrigin } = await import('@/lib/dataany-connect');
   const configs = await getAllConfigs();
   // Optional host allow-list (PLAUSIBLE_SCRIPT_HOSTS) is runtime server env.
   // A configured src that fails it turns Plausible off rather than falling
@@ -61,6 +63,13 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
   const rawPlausibleSrc = configs.plausible_src?.trim() || '';
   const plausibleSrc = safeEmbedSetting('plausible_src', rawPlausibleSrc);
   const plausibleOff = !!rawPlausibleSrc && !plausibleSrc;
+  // DataAny: every site loads the same tracker from the DataAny instance
+  // (server env DATAANY_URL, default dataany.ai); the website id picks the site.
+  const dataanySrc = `${dataanyOrigin(envConfigs.dataany_url)}/js/script.js`;
+  const dataanyWebsiteId = safeEmbedSetting(
+    'dataany_website_id',
+    configs.dataany_website_id
+  );
   const cookieConsentEnabled = configs.cookie_consent_enabled === 'true';
   // Appearance: off by default, and then the code's own styles apply
   // untouched. On: the admin's site settings; users may override only the
@@ -101,6 +110,9 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
     gaId: configs.google_analytics_id?.trim() || '',
     plausibleDomain: plausibleOff ? '' : configs.plausible_domain?.trim() || '',
     plausibleSrc,
+    dataany: dataanyWebsiteId
+      ? { websiteId: dataanyWebsiteId, src: dataanySrc }
+      : null,
     adsenseCode: configs.adsense_code?.trim() || '',
     crispWebsiteId:
       configs.crisp_enabled === 'true'
@@ -180,6 +192,12 @@ function RootComponent() {
           richColors={!analytics?.appearanceEnabled}
         />
         <GoogleOneTap />
+        {analytics?.dataany ? (
+          <DataAny
+            websiteId={analytics.dataany.websiteId}
+            src={analytics.dataany.src}
+          />
+        ) : null}
         {analytics?.gaId ? (
           <GoogleAnalytics
             measurementId={analytics.gaId}

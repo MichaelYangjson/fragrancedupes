@@ -10,6 +10,7 @@ const EMBED_ID_PATTERNS: Record<string, RegExp> = {
   crisp_website_id: /^[A-Za-z0-9-]{8,64}$/, // UUID
   tawk_property_id: /^[A-Za-z0-9]{8,64}$/,
   tawk_widget_id: /^[A-Za-z0-9_-]{1,64}$/, // e.g. 1h2k3l4m or default
+  dataany_website_id: /^[A-Za-z0-9_-]{8,80}$/, // da_<hex>
 };
 
 /**

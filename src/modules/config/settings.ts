@@ -32,6 +32,8 @@ export interface Setting {
   group: string;
   tab: string;
   defaultValue?: string;
+  /** Shown only while another setting (or its default) has this value. */
+  showWhen?: { name: string; value: string };
 }
 
 export interface SettingGroup {
@@ -39,6 +41,8 @@ export interface SettingGroup {
   title: string;
   description?: string;
   tab: string;
+  /** Product site, linked from the group title (with utm_source = this host). */
+  link?: string;
 }
 
 export interface SettingTab {
@@ -219,6 +223,13 @@ export function getSettingGroups(): SettingGroup[] {
     { name: 'fal', title: 'Fal', description: 'Fal AI API', tab: 'ai' },
 
     // Analytics
+    {
+      name: 'dataany',
+      title: 'DataAny',
+      description: 'Privacy-friendly analytics with the DataAny tracker',
+      tab: 'analytics',
+      link: 'https://dataany.ai',
+    },
     {
       name: 'google_analytics',
       title: 'Google Analytics',
@@ -1120,6 +1131,32 @@ export function getSettings(): Setting[] {
       placeholder: 'xxx',
       group: 'fal',
       tab: 'ai',
+    },
+
+    // ─── Analytics / DataAny ─────────────────────────────────────────
+    // OAuth: the "Connect DataAny" button (admin settings page) fills
+    // dataany_website_id. Manual: paste it. The tracker URL comes from the
+    // server env DATAANY_URL (default dataany.ai), not from settings.
+    {
+      name: 'dataany_connect_method',
+      title: 'Connection',
+      type: 'select',
+      options: [
+        { label: 'OAuth', value: 'oauth' },
+        { label: 'Manual', value: 'manual' },
+      ],
+      defaultValue: 'oauth',
+      group: 'dataany',
+      tab: 'analytics',
+    },
+    {
+      name: 'dataany_website_id',
+      title: 'Website ID',
+      type: 'text',
+      placeholder: 'da_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+      group: 'dataany',
+      tab: 'analytics',
+      showWhen: { name: 'dataany_connect_method', value: 'manual' },
     },
 
     // ─── Analytics / Google Analytics ────────────────────────────────
