@@ -62,7 +62,8 @@ test('keeps well-formed items, drops foreign or unsafe links, tags with utm', as
   assert.equal(items[0].date, '2026-11-16');
   const link = new URL(items[0].url);
   assert.equal(link.hash, '#v1.0.8');
-  assert.equal(link.searchParams.get('utm_source'), 'my-app.example.com');
+  assert.equal(link.searchParams.get('utm_source'), 'shipany-tanstack');
+  assert.ok(!items[0].url.includes('my-app.example.com'));
   assert.equal(link.searchParams.get('utm_medium'), 'admin');
 
   // Cached: a second call doesn't hit the network.

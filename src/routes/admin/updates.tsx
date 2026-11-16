@@ -50,7 +50,7 @@ function TemplateUpdatesPage() {
           <a
             href={data.changelogUrl}
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
           >
             {m['admin.updates.view_all']()}
@@ -97,7 +97,7 @@ function TemplateUpdatesPage() {
                 key={item.version}
                 href={item.url}
                 target="_blank"
-                rel="noopener"
+                rel="noopener noreferrer"
                 className="hover:bg-muted/50 group flex items-center gap-4 px-6 py-4 transition-colors"
               >
                 <span className="w-16 shrink-0 font-mono text-sm font-semibold">

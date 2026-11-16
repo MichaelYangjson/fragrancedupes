@@ -2,7 +2,6 @@ import { authenticateAdmin, canOperate } from '@/server/admin/auth';
 import { adminErrorResponse } from '@/server/admin/execute';
 import { AdminError } from '@/server/admin/types';
 
-import { envConfigs } from '@/config';
 import {
   TEMPLATE_NAME,
   TEMPLATE_UPDATES_API,
@@ -26,16 +25,10 @@ const MAX_ITEMS = 100;
 // a few times a month, so an hour is plenty.
 const cache = new Map<string, { at: number; items: TemplateUpdate[] }>();
 
-function appHost(): string {
-  try {
-    return new URL(envConfigs.app_url).host || 'unknown';
-  } catch {
-    return 'unknown';
-  }
-}
-
+// Says the visit came from a template's admin, never which site: the
+// project's domain is the site owner's business.
 function withUtm(link: URL): URL {
-  link.searchParams.set('utm_source', appHost());
+  link.searchParams.set('utm_source', TEMPLATE_NAME);
   link.searchParams.set('utm_medium', 'admin');
   link.searchParams.set('utm_campaign', 'template_updates');
   return link;
