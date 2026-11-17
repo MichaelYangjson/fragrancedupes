@@ -4,6 +4,28 @@ Read this when a project built from this template pulls newer template code.
 Entries are newest first. Apply **every entry dated after the template version
 the project last pulled**, oldest of those first.
 
+## 2026-11-17: Do not cache missing build assets
+
+`src/server.ts` now returns `404` with `Cache-Control: no-store` for missing
+`/assets/` files, including nested paths. Existing files keep Nitro's normal
+immutable caching. Previously, Nitro's asset route rule also gave missing
+files a one-year cache lifetime. During rolling deployments, a request for a
+new version's file could reach an old instance and leave a cached 404 after
+the deployment finished. This can happen on any multi-version deployment,
+not just Kubernetes.
+
+- Deploy the updated server entry to **all** instances. No schema or env
+  changes are needed. Run `pnpm test:assets` to build and check the production
+  server's asset responses.
+- If 404s are already cached, this header change does not erase them. Once
+  every old instance is gone, purge the affected CDN cache. Browsers may also
+  have cached the errors; for recovery, publish assets under fresh URLs
+  (for example, change Vite's `build.assetsDir` under `/assets/`). Avoid
+  serving the new URLs while legacy instances can still cache misses.
+- This prevents persistent cached failures; it does not eliminate transient
+  asset misses. Keep prior versions' assets available during deployments
+  and for clients still running an older page.
+
 ## How to upgrade (every time)
 
 1. **Find the baseline.** The last template commit the project took. Check

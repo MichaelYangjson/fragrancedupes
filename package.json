@@ -25,6 +25,7 @@
     "admin:token": "tsx scripts/with-env.ts tsx scripts/admin-token.ts",
     "admin:mcp": "tsx scripts/admin-mcp.ts",
     "test:template-updates": "node --import tsx --test tests/template-updates.test.ts",
+    "test:assets": "pnpm build && node --test tests/assets-cache.test.mjs",
     "test:admin": "node --import tsx --test tests/admin-agent.test.ts",
     "test:guest-posts": "node --import tsx --test tests/guest-posts.test.ts tests/guest-post-notify.test.ts",
     "test:payment": "node --import tsx --test tests/payment-idempotency.test.ts tests/payment-guards.test.ts tests/refund.test.ts",

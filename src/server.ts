@@ -133,7 +133,25 @@ export default {
   },
 };
 
+/**
+ * Nitro's immutable /assets/** rule also applies to missing files. Throw an
+ * HTTPError-shaped error with its own header so Nitro preserves no-store
+ * instead: a transient miss during a rolling deploy must not poison caches.
+ */
+class AssetNotFound extends Error {
+  override name = 'HTTPError';
+  status = 404;
+  statusText = 'Not Found';
+  headers = new Headers({ 'Cache-Control': 'no-store' });
+  toJSON() {
+    return { status: this.status, message: 'Not Found' };
+  }
+}
+
 async function handleRequest(req: Request): Promise<Response> {
+  // Existing build assets are served by Nitro before reaching this entry.
+  if (new URL(req.url).pathname.startsWith('/assets/'))
+    throw new AssetNotFound('Not Found');
   const response = withPoweredBy(
     await paraglideMiddleware(req, () => handler.fetch(req))
   );
