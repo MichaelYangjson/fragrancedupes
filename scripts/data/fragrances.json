@@ -1,0 +1,432 @@
+{
+  "categories": [
+    {
+      "slug": "amber",
+      "label": "Amber & spice",
+      "labelZh": "琥珀与辛香",
+      "sort": 0
+    },
+    {
+      "slug": "woody",
+      "label": "Woody",
+      "labelZh": "木质调",
+      "sort": 10
+    },
+    {
+      "slug": "floral",
+      "label": "Floral",
+      "labelZh": "花香调",
+      "sort": 20
+    },
+    {
+      "slug": "fresh",
+      "label": "Fresh & citrus",
+      "labelZh": "清新与柑橘",
+      "sort": 30
+    },
+    {
+      "slug": "gourmand",
+      "label": "Gourmand",
+      "labelZh": "美食调",
+      "sort": 40
+    }
+  ],
+  "products": [
+    {
+      "name": "Baccarat Rouge 540",
+      "house": "Maison Francis Kurkdjian",
+      "alternative": "Ambery Saffron",
+      "notes": [
+        "Saffron",
+        "Jasmine",
+        "Amber"
+      ],
+      "notesZh": [
+        "藏红花",
+        "茉莉",
+        "琥珀"
+      ],
+      "slug": "ambery-saffron",
+      "description": "Saffron gives way to jasmine and cedarwood, with a warm amber finish. A pick for anyone who likes their florals with a little heat.",
+      "descriptionZh": "藏红花开场微辛，随后是茉莉与雪松，最后落在温暖的琥珀香上。适合喜欢带一点辛香的花香调的人。",
+      "url": "https://dossier.co/products/ambery-saffron",
+      "category": "amber",
+      "image": "/imgs/fragrances/ambery-saffron.webp",
+      "sort": 0
+    },
+    {
+      "name": "Santal 33",
+      "house": "Le Labo",
+      "alternative": "Woody Sandalwood",
+      "notes": [
+        "Sandalwood",
+        "Cardamom",
+        "Violet leaf"
+      ],
+      "notesZh": [
+        "檀香",
+        "小豆蔻",
+        "紫罗兰叶"
+      ],
+      "slug": "woody-sandalwood",
+      "description": "Violet leaf and cardamom lead into a dry cedar and sandalwood base. Try it if you prefer woods with a soft, powdery edge.",
+      "descriptionZh": "紫罗兰叶与小豆蔻引出干燥的雪松和檀香。喜欢带一点柔和粉感的木质香，可以从它试起。",
+      "url": "https://dossier.co/products/woody-sandalwood",
+      "category": "woody",
+      "image": "/imgs/fragrances/woody-sandalwood.webp",
+      "sort": 10
+    },
+    {
+      "name": "Love, Don't Be Shy",
+      "house": "Kilian",
+      "alternative": "Floral Marshmallow",
+      "notes": [
+        "Orange blossom",
+        "Marshmallow",
+        "Vanilla"
+      ],
+      "notesZh": [
+        "橙花",
+        "棉花糖",
+        "香草"
+      ],
+      "slug": "floral-marshmallow",
+      "description": "Orange blossom cuts through a sweet marshmallow accord, with vanilla rounding out the base. A good starting point for floral gourmands.",
+      "descriptionZh": "橙花给甜润的棉花糖香添了一点清亮，香草收尾。想尝试花香与美食调的组合，可以从这款开始。",
+      "url": "https://dossier.co/products/floral-marshmallow",
+      "category": "gourmand",
+      "image": "/imgs/fragrances/floral-marshmallow.webp",
+      "sort": 20
+    },
+    {
+      "name": "Wood Sage & Sea Salt",
+      "house": "Jo Malone London",
+      "alternative": "Woody Sage",
+      "notes": [
+        "Clary sage",
+        "Marine notes",
+        "Ambrette"
+      ],
+      "notesZh": [
+        "快乐鼠尾草",
+        "海洋香调",
+        "黄葵籽"
+      ],
+      "slug": "woody-sage",
+      "description": "Grapefruit and marine notes give this scent an airy opening, before clary sage and amberwood settle in. Try it if you enjoy herbal, coastal scents.",
+      "descriptionZh": "葡萄柚与海洋香调带来清透的开场，随后是快乐鼠尾草和琥珀木。适合喜欢草本海岸气息的人。",
+      "url": "https://dossier.co/products/woody-sage",
+      "category": "fresh",
+      "image": "/imgs/fragrances/woody-sage.webp",
+      "sort": 30
+    },
+    {
+      "slug": "ambery-vanilla",
+      "name": "Black Opium",
+      "house": "Yves Saint Laurent",
+      "alternative": "Ambery Vanilla",
+      "notes": [
+        "Pear",
+        "Coffee",
+        "Vanilla"
+      ],
+      "notesZh": [
+        "梨",
+        "咖啡",
+        "香草"
+      ],
+      "description": "Pear and orange blossom brighten a sweet coffee and vanilla base, a combination worth trying if you like richer gourmand fragrances.",
+      "descriptionZh": "梨与橙花提亮了甜润的咖啡和香草基调，适合喜欢浓郁美食调的人试闻。",
+      "url": "https://dossier.co/products/ambery-vanilla",
+      "category": "gourmand",
+      "image": "/imgs/fragrances/ambery-vanilla.webp",
+      "sort": 40
+    },
+    {
+      "slug": "fruity-almond",
+      "name": "Good Girl",
+      "house": "Carolina Herrera",
+      "alternative": "Fruity Almond",
+      "notes": [
+        "Almond",
+        "Peach",
+        "Tuberose"
+      ],
+      "notesZh": [
+        "杏仁",
+        "桃子",
+        "晚香玉"
+      ],
+      "description": "Peach and almond open the scent before a heart of white florals. Try it if you like a sweet opening and a more floral dry-down.",
+      "descriptionZh": "桃子和杏仁带来甜美的开场，随后是白花香。适合喜欢果甜前调和花香余韵的人。",
+      "url": "https://dossier.co/products/fruity-almond",
+      "category": "floral",
+      "image": "/imgs/fragrances/fruity-almond.webp",
+      "sort": 50
+    },
+    {
+      "slug": "musky-oakmoss",
+      "name": "Aventus",
+      "house": "Creed",
+      "alternative": "Musky Oakmoss",
+      "category": "fresh",
+      "notes": [
+        "Pineapple",
+        "Birch",
+        "Oakmoss"
+      ],
+      "notesZh": [
+        "菠萝",
+        "桦木",
+        "橡苔"
+      ],
+      "url": "https://dossier.co/products/musky-oakmoss",
+      "image": "/imgs/fragrances/musky-oakmoss.webp",
+      "description": "Dossier lists Musky Oakmoss as inspired by Aventus. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Musky Oakmoss 列为以 Aventus 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 60
+    },
+    {
+      "slug": "aromatic-star-anise",
+      "name": "Sauvage",
+      "house": "Dior",
+      "alternative": "Aromatic Star Anise",
+      "category": "fresh",
+      "notes": [
+        "Bergamot",
+        "Star anise",
+        "Lavender"
+      ],
+      "notesZh": [
+        "佛手柑",
+        "八角",
+        "薰衣草"
+      ],
+      "url": "https://dossier.co/products/aromatic-star-anise",
+      "image": "/imgs/fragrances/aromatic-star-anise.webp",
+      "description": "Dossier lists Aromatic Star Anise as inspired by Sauvage. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Aromatic Star Anise 列为以 Sauvage 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 70
+    },
+    {
+      "slug": "ambery-cherry",
+      "name": "Lost Cherry",
+      "house": "Tom Ford",
+      "alternative": "Ambery Cherry",
+      "category": "gourmand",
+      "notes": [
+        "Cherry",
+        "Almond",
+        "Vanilla"
+      ],
+      "notesZh": [
+        "樱桃",
+        "杏仁",
+        "香草"
+      ],
+      "url": "https://dossier.co/products/ambery-cherry",
+      "image": "/imgs/fragrances/ambery-cherry.webp",
+      "description": "Dossier lists Ambery Cherry as inspired by Lost Cherry. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Ambery Cherry 列为以 Lost Cherry 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 80
+    },
+    {
+      "slug": "powdery-tobacco",
+      "name": "Tobacco Vanille",
+      "house": "Tom Ford",
+      "alternative": "Powdery Tobacco",
+      "category": "amber",
+      "notes": [
+        "Tobacco",
+        "Vanilla",
+        "Tonka bean"
+      ],
+      "notesZh": [
+        "烟草",
+        "香草",
+        "零陵香豆"
+      ],
+      "url": "https://dossier.co/products/powdery-tobacco",
+      "image": "/imgs/fragrances/powdery-tobacco.webp",
+      "description": "Dossier lists Powdery Tobacco as inspired by Tobacco Vanille. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Powdery Tobacco 列为以 Tobacco Vanille 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 90
+    },
+    {
+      "slug": "woody-oakmoss",
+      "name": "Coco Mademoiselle",
+      "house": "Chanel",
+      "alternative": "Woody Oakmoss",
+      "category": "woody",
+      "notes": [
+        "Orange",
+        "Rose",
+        "Patchouli"
+      ],
+      "notesZh": [
+        "橙",
+        "玫瑰",
+        "广藿香"
+      ],
+      "url": "https://dossier.co/products/woody-oakmoss",
+      "image": "/imgs/fragrances/woody-oakmoss.webp",
+      "description": "Dossier lists Woody Oakmoss as inspired by Coco Mademoiselle. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Woody Oakmoss 列为以 Coco Mademoiselle 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 100
+    },
+    {
+      "slug": "floral-grapefruit",
+      "name": "Chance Eau Tendre",
+      "house": "Chanel",
+      "alternative": "Floral Grapefruit",
+      "category": "floral",
+      "notes": [
+        "Grapefruit",
+        "Quince",
+        "Jasmine"
+      ],
+      "notesZh": [
+        "葡萄柚",
+        "榅桲",
+        "茉莉"
+      ],
+      "url": "https://dossier.co/products/floral-grapefruit",
+      "image": "/imgs/fragrances/floral-grapefruit.webp",
+      "description": "Dossier lists Floral Grapefruit as inspired by Chance Eau Tendre. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Floral Grapefruit 列为以 Chance Eau Tendre 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 110
+    },
+    {
+      "slug": "citrus-ginger",
+      "name": "Bleu de Chanel",
+      "house": "Chanel",
+      "alternative": "Citrus Ginger",
+      "category": "fresh",
+      "notes": [
+        "Ginger",
+        "Mint",
+        "Cedarwood"
+      ],
+      "notesZh": [
+        "生姜",
+        "薄荷",
+        "雪松"
+      ],
+      "url": "https://dossier.co/products/citrus-ginger",
+      "image": "/imgs/fragrances/citrus-ginger.webp",
+      "description": "Dossier lists Citrus Ginger as inspired by Bleu de Chanel. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Citrus Ginger 列为以 Bleu de Chanel 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 120
+    },
+    {
+      "slug": "gourmand-white-flowers",
+      "name": "Flowerbomb",
+      "house": "Viktor&Rolf",
+      "alternative": "Gourmand White Flowers",
+      "category": "gourmand",
+      "notes": [
+        "Tea",
+        "White flowers",
+        "Vanilla"
+      ],
+      "notesZh": [
+        "茶",
+        "白花",
+        "香草"
+      ],
+      "url": "https://dossier.co/products/gourmand-white-flowers",
+      "image": "/imgs/fragrances/gourmand-white-flowers.webp",
+      "description": "Dossier lists Gourmand White Flowers as inspired by Flowerbomb. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Gourmand White Flowers 列为以 Flowerbomb 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 130
+    },
+    {
+      "slug": "floral-honeysuckle",
+      "name": "Bloom",
+      "house": "Gucci",
+      "alternative": "Floral Honeysuckle",
+      "category": "floral",
+      "notes": [
+        "Honeysuckle",
+        "Jasmine",
+        "Tuberose"
+      ],
+      "notesZh": [
+        "金银花",
+        "茉莉",
+        "晚香玉"
+      ],
+      "url": "https://dossier.co/products/floral-honeysuckle",
+      "image": "/imgs/fragrances/floral-honeysuckle.webp",
+      "description": "Dossier lists Floral Honeysuckle as inspired by Bloom. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Floral Honeysuckle 列为以 Bloom 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 140
+    },
+    {
+      "slug": "citrus-neroli",
+      "name": "Neroli Portofino",
+      "house": "Tom Ford",
+      "alternative": "Citrus Neroli",
+      "category": "fresh",
+      "notes": [
+        "Neroli",
+        "Bergamot",
+        "Orange blossom"
+      ],
+      "notesZh": [
+        "橙花精油",
+        "佛手柑",
+        "橙花"
+      ],
+      "url": "https://dossier.co/products/citrus-neroli",
+      "image": "/imgs/fragrances/citrus-neroli.webp",
+      "description": "Dossier lists Citrus Neroli as inspired by Neroli Portofino. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Citrus Neroli 列为以 Neroli Portofino 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 150
+    },
+    {
+      "slug": "fougere-oud",
+      "name": "Oud Wood",
+      "house": "Tom Ford",
+      "alternative": "Fougere Oud",
+      "category": "woody",
+      "notes": [
+        "Oud",
+        "Rosewood",
+        "Sandalwood"
+      ],
+      "notesZh": [
+        "沉香",
+        "玫瑰木",
+        "檀香"
+      ],
+      "url": "https://dossier.co/products/fougere-oud",
+      "image": "/imgs/fragrances/fougere-oud.webp",
+      "description": "Dossier lists Fougere Oud as inspired by Oud Wood. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Fougere Oud 列为以 Oud Wood 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 160
+    },
+    {
+      "slug": "floral-aldehydes",
+      "name": "N°5",
+      "house": "Chanel",
+      "alternative": "Floral Aldehydes",
+      "category": "floral",
+      "notes": [
+        "Aldehydes",
+        "Ylang-ylang",
+        "Jasmine"
+      ],
+      "notesZh": [
+        "醛香",
+        "依兰",
+        "茉莉"
+      ],
+      "url": "https://dossier.co/products/floral-aldehydes",
+      "image": "/imgs/fragrances/floral-aldehydes.webp",
+      "description": "Dossier lists Floral Aldehydes as inspired by N°5. Use the scent notes to decide whether to sample it.",
+      "descriptionZh": "Dossier 将 Floral Aldehydes 列为以 N°5 为灵感的香水。可参考香调决定是否先试闻。",
+      "sort": 170
+    }
+  ]
+}

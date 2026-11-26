@@ -10,11 +10,12 @@ export const Route = createFileRoute('/robots.txt')({
           'User-Agent: *',
           'Allow: /',
           'Disallow: /admin',
+          'Disallow: /zh/admin',
           'Disallow: /settings',
+          'Disallow: /zh/settings',
           'Disallow: /api/',
-          'Disallow: /*?*',
           '',
-          `Sitemap: ${envConfigs.app_url}/sitemap.xml`,
+          `Sitemap: ${new URL('/sitemap.xml', envConfigs.app_url).href}`,
           '',
         ].join('\n');
         return new Response(body, {

@@ -648,6 +648,30 @@ export type GuestPost = typeof guestPost.$inferSelect;
 export type NewGuestPost = typeof guestPost.$inferInsert;
 
 // ─── Custom tables ───────────────────────────────────────────────────────────
+
+export const fragranceCategory = table('fragrance_category', {
+  slug: text('slug').primaryKey(),
+  label: text('label').notNull(),
+  labelZh: text('label_zh').notNull(),
+  sort: integer('sort').default(0).notNull(),
+});
+
+export const fragranceProduct = table(
+  'fragrance_product',
+  {
+    slug: text('slug').primaryKey(),
+    category: text('category')
+      .notNull()
+      .references(() => fragranceCategory.slug),
+    payload: text('payload').notNull(),
+    published: boolean('published').default(false).notNull(),
+    sort: integer('sort').default(0).notNull(),
+  },
+  (t) => [
+    index('idx_fragrance_public_category').on(t.published, t.category, t.sort),
+  ]
+);
+
 // Add your own tables below this line.
 
 // ─── Invite Codes ────────────────────────────────────────────────────────────

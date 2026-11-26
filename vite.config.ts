@@ -1,6 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
+import {
+  compile,
+  paraglideVitePlugin,
+  type CompilerOptions,
+} from '@inlang/paraglide-js';
 import mdx from '@mdx-js/rollup';
 import tailwindcss from '@tailwindcss/vite';
 import viteReact from '@vitejs/plugin-react';
@@ -46,71 +50,86 @@ function workersDbProvider(): string {
 const workersDb = isCloudflareBuild ? workersDbProvider() : '';
 const keepPostgres = workersDb === 'postgresql' || workersDb === 'postgres';
 
-export default defineConfig({
-  server: {
-    port: 3000,
-    // Cloud sandboxes (ShipAny Code / e2b) proxy the dev server through a
-    // per-sandbox subdomain; without this Vite's host check blocks the
-    // preview with "Blocked request. This host is not allowed."
-    allowedHosts: ['.e2b.app'],
-  },
-  resolve: {
-    tsconfigPaths: true,
-    alias: isCloudflareBuild
-      ? {
-          mysql2: driverStub,
-          ...(keepPostgres ? {} : { postgres: driverStub }),
-        }
-      : {},
-  },
-  plugins: [
-    // MDX must run before the react plugin so JSX in compiled MDX gets transformed.
-    // .claude/ holds agent skills served verbatim (`?raw`) — never compile them.
+const paraglideOptions = {
+  project: './project.inlang',
+  outdir: './src/paraglide',
+  outputStructure: 'message-modules',
+  cookieName: 'PARAGLIDE_LOCALE',
+  strategy: ['url', 'cookie', 'baseLocale'],
+  urlPatterns: [
+    // API endpoints are never locale-prefixed.
     {
-      enforce: 'pre',
-      ...mdx({
-        providerImportSource: '@mdx-js/react',
-        exclude: /\/\.claude\//,
-      }),
-    },
-    tailwindcss(),
-    paraglideVitePlugin({
-      project: './project.inlang',
-      outdir: './src/paraglide',
-      outputStructure: 'message-modules',
-      cookieName: 'PARAGLIDE_LOCALE',
-      strategy: ['url', 'cookie', 'baseLocale'],
-      urlPatterns: [
-        // API endpoints are never locale-prefixed.
-        {
-          pattern: '/api/:path(.*)?',
-          localized: [
-            ['en', '/api/:path(.*)?'],
-            ['zh', '/api/:path(.*)?'],
-          ],
-        },
-        // Bare locale homes match without a trailing-slash redirect.
-        {
-          pattern: '/',
-          localized: [
-            ['zh', '/zh'],
-            ['en', '/'],
-          ],
-        },
-        // "as-needed" prefix: zh under /zh, en (default) unprefixed.
-        {
-          pattern: '/:path(.*)?',
-          localized: [
-            ['zh', '/zh/:path(.*)?'],
-            ['en', '/:path(.*)?'],
-          ],
-        },
+      pattern: '/api/:path(.*)?',
+      localized: [
+        ['en', '/api/:path(.*)?'],
+        ['zh', '/api/:path(.*)?'],
       ],
-    }),
-    tanstackStart({
-      srcDirectory: 'src',
-    }),
-    viteReact(),
-    nitro(),
+    },
+    // Bare locale homes match without a trailing-slash redirect.
+    {
+      pattern: '/',
+      localized: [
+        ['zh', '/zh'],
+        ['en', '/'],
+      ],
+    },
+    // "as-needed" prefix: zh under /zh, en (default) unprefixed.
+    {
+      pattern: '/:path(.*)?',
+      localized: [
+        ['zh', '/zh/:path(.*)?'],
+        ['en', '/:path(.*)?'],
+      ],
+    },
   ],
+} satisfies CompilerOptions;
+
+export default defineConfig(async ({ command }) => {
+  // Nitro can load the server entry before Vite runs buildStart on a fresh clone.
+  if (
+    command === 'serve' &&
+    !existsSync(new URL('./src/paraglide/server.js', import.meta.url))
+  ) {
+    await compile({
+      ...paraglideOptions,
+      isServer: "import.meta.env?.SSR ?? typeof window === 'undefined'",
+    });
+  }
+
+  return {
+    server: {
+      port: 3000,
+      // Cloud sandboxes (ShipAny Code / e2b) proxy the dev server through a
+      // per-sandbox subdomain; without this Vite's host check blocks the
+      // preview with "Blocked request. This host is not allowed."
+      allowedHosts: ['.e2b.app'],
+    },
+    resolve: {
+      tsconfigPaths: true,
+      alias: isCloudflareBuild
+        ? {
+            mysql2: driverStub,
+            ...(keepPostgres ? {} : { postgres: driverStub }),
+          }
+        : {},
+    },
+    plugins: [
+      // MDX must run before the react plugin so JSX in compiled MDX gets transformed.
+      // .claude/ holds agent skills served verbatim (`?raw`) — never compile them.
+      {
+        enforce: 'pre',
+        ...mdx({
+          providerImportSource: '@mdx-js/react',
+          exclude: /\/\.claude\//,
+        }),
+      },
+      tailwindcss(),
+      paraglideVitePlugin(paraglideOptions),
+      tanstackStart({
+        srcDirectory: 'src',
+      }),
+      viteReact(),
+      nitro(),
+    ],
+  };
 });

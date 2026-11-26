@@ -10,6 +10,7 @@ auth, RBAC, i18n, CMS) with minimal UI — you build your product pages on top.
 pnpm install
 cp .env.example .env.development   # then fill in the values (AUTH_SECRET etc.)
 pnpm db:push
+pnpm db:seed-fragrances
 pnpm rbac:init --admin-email=admin@example.com --admin-password=your-password
 pnpm dev
 ```
@@ -20,6 +21,16 @@ payments, login providers, email, storage and AI at `/admin/settings`.
 > Local env lives in `.env.development` (gitignored). It is loaded by both Vite
 > and the `db:*` scripts. Only `VITE_APP_URL`, `VITE_APP_NAME`,
 > `DATABASE_PROVIDER`, `DATABASE_URL`, and `AUTH_SECRET` are required to boot.
+
+## Fragrance catalog
+
+Use **Fragrance catalog** in the admin sidebar to add or edit products and scent
+categories. New products start as drafts. Publishing makes them available in
+public search, category pages, and product details. URL keys stay fixed after
+creation so existing links and saved products keep working.
+
+Run `pnpm db:seed-fragrances` after initializing an empty local database. Re-running
+the seed adds missing records and preserves edits and publication status.
 
 ## Features
 

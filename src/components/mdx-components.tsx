@@ -1,6 +1,7 @@
 import type { AnchorHTMLAttributes, HTMLAttributes } from 'react';
 import type { MDXComponents } from 'mdx/types';
 
+import { Link } from '@/core/i18n/navigation';
 import { cn } from '@/lib/utils';
 
 export const mdxComponents: MDXComponents = {
@@ -37,15 +38,21 @@ export const mdxComponents: MDXComponents = {
       {...props}
     />
   ),
-  a: ({ className, ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
-    <a
-      className={cn(
-        'text-primary font-medium underline-offset-4 hover:underline',
-        className
-      )}
-      {...props}
-    />
-  ),
+  a: ({
+    className,
+    href,
+    ...props
+  }: AnchorHTMLAttributes<HTMLAnchorElement>) => {
+    const classes = cn(
+      'text-primary font-medium underline-offset-4 hover:underline',
+      className
+    );
+    return href?.startsWith('/') && !href.startsWith('//') ? (
+      <Link href={href} className={classes} {...props} />
+    ) : (
+      <a href={href} className={classes} {...props} />
+    );
+  },
   ul: ({ className, ...props }: HTMLAttributes<HTMLUListElement>) => (
     <ul
       className={cn(

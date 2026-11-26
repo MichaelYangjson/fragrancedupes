@@ -78,6 +78,22 @@ const defaultPermissions = [
     description: 'Delete users',
   },
 
+  {
+    code: 'admin.fragrances.read',
+    resource: 'fragrances',
+    action: 'read',
+    title: 'Read Fragrance Catalog',
+    description: 'View fragrance products and categories, including drafts',
+  },
+  {
+    code: 'admin.fragrances.write',
+    resource: 'fragrances',
+    action: 'write',
+    title: 'Write Fragrance Catalog',
+    description:
+      'Create, edit and publish fragrance products and edit categories',
+  },
+
   // Posts management
   {
     code: 'admin.posts.read',
@@ -383,6 +399,7 @@ const defaultRoles = [
       'admin.access',
       'admin.users.*',
       'admin.posts.*',
+      'admin.fragrances.*',
       // Explicit: guest-posts.reject refunds, like payments.refund.
       'admin.guest-posts.read',
       'admin.guest-posts.review',

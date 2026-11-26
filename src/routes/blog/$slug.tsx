@@ -13,13 +13,16 @@ import { toast } from 'sonner';
 
 import { Link, useRouter } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
+import { fragranceHead } from '@/lib/fragrance-seo';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
-import { getLocale, localizeUrl } from '@/paraglide/runtime.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import { useGuestPostCheckout } from '@/hooks/use-guest-post-checkout';
 import { formatPrice, guestPostSubmitProblem } from '@/hooks/use-guest-posts';
-import { Footer } from '@/blocks/footer';
-import { Header } from '@/blocks/header';
+import { FragranceFooter, FragranceHeader } from '@/blocks/fragrance-site';
+
+import '@/styles/fragrance.css';
+
 import { MarkdownContent } from '@/components/markdown-content';
 import { mdxComponents } from '@/components/mdx-components';
 import { PaymentProviderModal } from '@/components/payment-provider-modal';
@@ -59,16 +62,13 @@ export const Route = createFileRoute('/blog/$slug')({
         ],
       };
     }
-    const canonical = localizeUrl(`${envConfigs.app_url}/blog/${post.slug}`, {
-      locale: locale as any,
-    }).href;
-    return {
-      meta: [
-        { title: `${post.title} | ${envConfigs.app_name}` },
-        { name: 'description', content: post.description },
-      ],
-      links: [{ rel: 'canonical', href: canonical }],
-    };
+    return fragranceHead({
+      path: `/blog/${encodeURIComponent(post.slug)}`,
+      title: `${post.title} | ${envConfigs.app_name}`,
+      description: post.description,
+      locale,
+      image: post.image,
+    });
   },
   component: BlogPostPage,
 });
@@ -209,8 +209,8 @@ function BlogPostPage() {
     post.source === 'local' ? loadLocalPost(post.slug, locale)?.default : null;
 
   return (
-    <div className="bg-background text-foreground flex min-h-screen flex-col">
-      <Header />
+    <div className="scent-page">
+      <FragranceHeader />
       <main className="flex-1 px-6 py-12 md:px-8 md:py-16">
         {post.preview && (
           <PreviewBanner
@@ -292,7 +292,7 @@ function BlogPostPage() {
           )}
         </article>
       </main>
-      <Footer />
+      <FragranceFooter />
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { DollarSign, LifeBuoy, Repeat, Users } from 'lucide-react';
+import { DollarSign, LifeBuoy, PackageOpen, Repeat, Users } from 'lucide-react';
 
+import { Link } from '@/core/i18n/navigation';
 import { apiGet } from '@/lib/api-client';
+import type { AdminFragrance, FragranceCategory } from '@/lib/fragrance-fields';
 import { m } from '@/paraglide/messages.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -35,6 +37,16 @@ function AdminPage() {
     queryKey: ['admin-overview-stats'],
     queryFn: () => apiGet<OverviewStats>('/api/admin/analytics/overview'),
   });
+  const catalog = useQuery({
+    queryKey: ['admin-fragrances'],
+    queryFn: () =>
+      apiGet<{ products: AdminFragrance[]; categories: FragranceCategory[] }>(
+        '/api/admin/fragrances'
+      ),
+    retry: false,
+  }).data;
+  const live =
+    catalog?.products.filter(({ published }) => published).length ?? 0;
   const stats = query.data;
   const [mainRevenue, ...otherRevenue] = stats?.revenue30d ?? [];
   const payments = (stats?.revenue30d ?? []).reduce((n, r) => n + r.orders, 0);
@@ -88,6 +100,31 @@ function AdminPage() {
         <h1 className="text-2xl font-bold">{m['admin.title']()}</h1>
         <p className="text-muted-foreground">{m['admin.description']()}</p>
       </div>
+
+      {catalog && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <Link
+                href="/admin/fragrances"
+                className="inline-flex items-center gap-2 hover:underline"
+              >
+                <PackageOpen className="size-4" aria-hidden />
+                {m['fragrance_admin.title']()}
+              </Link>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>
+              {m['fragrance_admin.overview']({
+                live,
+                drafts: catalog.products.length - live,
+                categories: catalog.categories.length,
+              })}
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => (

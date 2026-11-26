@@ -613,6 +613,30 @@ export type GuestPost = typeof guestPost.$inferSelect;
 export type NewGuestPost = typeof guestPost.$inferInsert;
 
 // ─── Custom tables ───────────────────────────────────────────────────────────
+
+export const fragranceCategory = table('fragrance_category', {
+  slug: varchar191('slug').primaryKey(),
+  label: varchar191('label').notNull(),
+  labelZh: varchar191('label_zh').notNull(),
+  sort: int('sort').default(0).notNull(),
+});
+
+export const fragranceProduct = table(
+  'fragrance_product',
+  {
+    slug: varchar191('slug').primaryKey(),
+    category: varchar191('category')
+      .notNull()
+      .references(() => fragranceCategory.slug),
+    payload: longtext('payload').notNull(),
+    published: boolean('published').default(false).notNull(),
+    sort: int('sort').default(0).notNull(),
+  },
+  (t) => [
+    index('idx_fragrance_public_category').on(t.published, t.category, t.sort),
+  ]
+);
+
 // Add your own tables below this line.
 
 // Agent administration: durable execution journal. Agents are `user.type = 'api'`

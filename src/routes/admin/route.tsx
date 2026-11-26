@@ -7,6 +7,7 @@ import {
   History,
   Home,
   LayoutDashboard,
+  PackageOpen,
   Settings,
   Shield,
 } from 'lucide-react';
@@ -55,6 +56,12 @@ function AdminLayout() {
       href: '/admin/affiliates',
       label: m['admin.nav.affiliates'](),
       icon: Handshake,
+      group,
+    },
+    {
+      href: '/admin/fragrances',
+      label: m['fragrance_admin.title'](),
+      icon: PackageOpen,
       group,
     },
     {

@@ -402,7 +402,7 @@ test('generic posts API cannot reach guest posts; pages are not blog posts', asy
 test('guest post packages are flagged so the generic checkout refuses them', async () => {
   const { getPricingProduct } = await import('../src/config/pricing');
   assert.equal(getPricingProduct('guest_post_standard')?.kind, 'guest_post');
-  assert.equal(getPricingProduct('pro_monthly')?.kind, undefined);
+  assert.equal(getPricingProduct('pro_monthly'), null);
 });
 
 test('the admin list leaves out unpaid drafts', async () => {
