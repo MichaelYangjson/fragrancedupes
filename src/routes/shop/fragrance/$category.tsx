@@ -26,10 +26,13 @@ export const Route = createFileRoute('/shop/fragrance/$category')({
         { category: categoryName },
         { locale }
       ),
-      description: m['fragrance.category_intro'](
-        { category: categoryName },
-        { locale }
-      ),
+      description:
+        category.slug === 'woody'
+          ? m['fragrance.woody_intro']({}, { locale })
+          : m['fragrance.category_intro'](
+              { category: categoryName },
+              { locale }
+            ),
     };
   },
   head: ({ loaderData }) =>
