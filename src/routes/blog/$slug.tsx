@@ -62,13 +62,34 @@ export const Route = createFileRoute('/blog/$slug')({
         ],
       };
     }
-    return fragranceHead({
+    const head = fragranceHead({
       path: `/blog/${encodeURIComponent(post.slug)}`,
       title: `${post.title} | ${envConfigs.app_name}`,
       description: post.description,
       locale,
       image: post.image,
     });
+    if (post.source !== 'local') return head;
+    const articleUrl = head.links[0].href;
+    return {
+      ...head,
+      scripts: [
+        {
+          type: 'application/ld+json',
+          children: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'BlogPosting',
+            headline: post.title,
+            description: post.description,
+            datePublished: post.createdAt,
+            mainEntityOfPage: articleUrl,
+            image: post.image
+              ? new URL(post.image, articleUrl).href
+              : undefined,
+          }).replace(/</g, '\\u003c'),
+        },
+      ],
+    };
   },
   component: BlogPostPage,
 });
