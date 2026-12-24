@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 
+import { Link as GuideLink } from '@/core/i18n/navigation';
 import { getFragranceCatalog } from '@/lib/fragrance-catalog-fn';
 import { fragranceHead } from '@/lib/fragrance-seo';
 import { m } from '@/paraglide/messages.js';
@@ -47,6 +48,28 @@ function CategoryPage() {
     Route.useLoaderData();
   return (
     <FragrancePage title={title} description={description}>
+      {category.slug === 'woody' && (
+        <div className="my-5 flex flex-wrap gap-4 text-sm">
+          <GuideLink
+            className="underline underline-offset-4"
+            href="/blog/woody-sandalwood-vs-fougere-oud"
+          >
+            {m['seo.read.0']()}
+          </GuideLink>
+          <GuideLink
+            className="underline underline-offset-4"
+            href="/blog/perfume-blotter-test"
+          >
+            {m['seo.read.1']()}
+          </GuideLink>
+          <GuideLink
+            className="underline underline-offset-4"
+            href="/blog/how-to-layer-woody-perfume"
+          >
+            {m['seo.read.2']()}
+          </GuideLink>
+        </div>
+      )}
       <CategoryLinks categories={categories} current={category.slug} />
       {products.length ? (
         <FragranceCards products={products} />

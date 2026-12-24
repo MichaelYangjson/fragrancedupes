@@ -287,6 +287,16 @@ function BlogPostPage() {
           {post.image && (
             <img
               src={post.image}
+              width={
+                post.image === '/imgs/fragrances/floral-marshmallow.webp'
+                  ? 800
+                  : undefined
+              }
+              height={
+                post.image === '/imgs/fragrances/floral-marshmallow.webp'
+                  ? 800
+                  : undefined
+              }
               alt={post.title}
               className="border-border mb-8 w-full rounded-2xl border object-cover"
             />
