@@ -12,6 +12,7 @@ import { baseLocale } from '@/paraglide/runtime.js';
  * local posts via the pure helpers below.
  */
 export const BLOG_POST_SLUGS = [
+  'perfume-blotter-test',
   'how-to-store-perfume',
   'how-to-layer-woody-perfume',
   'woody-sandalwood-vs-fougere-oud',
